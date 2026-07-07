@@ -1,0 +1,129 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-axle: var(--accent-axle);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --radius: 0.25rem;
+
+  /* single tonal axle (xterm 161, #2E5EFF) — never a full-chroma fill */
+  --accent-axle: #2E5EFF;
+
+  --background: #ffffff;
+  --foreground: #0a0a0a;
+  --card: #ffffff;
+  --card-foreground: #0a0a0a;
+  --popover: #ffffff;
+  --popover-foreground: #0a0a0a;
+  --primary: #0a0a0a;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #0a0a0a;
+  --muted: #f4f4f5;
+  --muted-foreground: #6b6b75;
+  --accent: #ececf2;
+  --accent-foreground: #2E5EFF;
+  --destructive: #4a4a55;
+  --border: #e4e4e8;
+  --input: #e4e4e8;
+  --ring: #2E5EFF;
+  --chart-1: #2E5EFF;
+  --chart-2: #4a4a55;
+  --chart-3: #8a8a92;
+  --chart-4: #b8b8be;
+  --chart-5: #d8d8dc;
+}
+
+.dark {
+  --background: #000000;
+  --foreground: #f4f4f5;
+  --card: #050506;
+  --card-foreground: #f4f4f5;
+  --popover: #050505;
+  --popover-foreground: #f4f4f5;
+  --primary: #f4f4f5;
+  --primary-foreground: #000000;
+  --secondary: #0a0a0d;
+  --secondary-foreground: #f4f4f5;
+  --muted: #0a0a0d;
+  --muted-foreground: #8a8a92;
+  --accent: #2E5EFF;
+  --accent-foreground: #f4f4f5;
+  --destructive: #6b6b75;
+  --border: #1a1a1f;
+  --input: #1a1a1f;
+  --ring: #5a78ff;
+  --chart-1: #2E5EFF;
+  --chart-2: #5a78ff;
+  --chart-3: #6b6b85;
+  --chart-4: #8a8a92;
+  --chart-5: #b8b8be;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}
+
+::selection {
+  background: var(--accent-axle);
+  color: #fff;
+}
+
+/* thin Swiss rule + grid helpers */
+.hairline {
+  background-image: linear-gradient(to right, var(--border) 1px, transparent 1px);
+}
+
+@keyframes cb-fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes cb-grow-x {
+  from { transform: scaleX(0); opacity: 0; }
+  to   { transform: scaleX(1); opacity: 1; }
+}
+
+.cb-fade-up { animation: cb-fade-up 360ms cubic-bezier(0.22, 0.61, 0.36, 1) both; }
+.cb-grow-x { transform-origin: left center; animation: cb-grow-x 520ms cubic-bezier(0.22, 0.61, 0.36, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cb-fade-up, .cb-grow-x { animation: none !important; }
+}

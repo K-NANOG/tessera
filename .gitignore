@@ -1,0 +1,34 @@
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# benchmark data + heavyweight artifacts — never committed
+data/
+results/
+*.h5ad
+*.tar.gz
+*.tar
+
+# node / next (web/)
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+
+# env / editor / os
+.env
+.env.*
+.DS_Store
+*.log
+.idea/
+.vscode/
