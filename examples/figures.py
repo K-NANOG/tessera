@@ -38,6 +38,10 @@ CES_CMAP = "RdBu_r"
 CES_LIM = 0.45
 
 
+from _console import make_log, head
+_log = make_log("fig")
+
+
 def set_nature_style() -> str:
     """Register the best available metric-Arial sans and set Nature-style rcParams."""
     preferred = ["Arial", "Helvetica", "Helvetica Neue", "Liberation Sans",
@@ -450,7 +454,7 @@ def main() -> None:
         os.environ["TESSERA_DATA"] = args.data
     os.makedirs(args.out, exist_ok=True)
     fam = set_nature_style()
-    print(f"font: {fam}")
+    _log(f"font: {fam}")
 
     from tessera import Benchmark
 
@@ -460,7 +464,7 @@ def main() -> None:
 
     terms, _genes, X = load_interactions(bench)
     um, leiden = embed(X)
-    print(f"{len(terms)} interactions, {int(leiden.max()) + 1} Leiden clusters")
+    _log(f"{len(terms)} interactions, {int(leiden.max()) + 1} Leiden clusters")
 
     fig_overview(terms, X, um, leiden, res, args.out)
     fig_metrics(res, res_base, args.out)
@@ -487,7 +491,7 @@ def main() -> None:
             pd.read_csv(args.clustered_ces), pd.read_csv(args.validation), args.out)
         wrote += ", fig8_experimental_validation"
 
-    print(f"wrote {wrote} (.png + .pdf) to", args.out)
+    head(f"wrote {wrote} (.png + .pdf) to {args.out}")
 
 
 if __name__ == "__main__":

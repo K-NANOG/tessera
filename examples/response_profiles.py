@@ -15,8 +15,8 @@ import os
 import time
 
 
-def _log(m):
-    print(f"[curves {time.strftime('%H:%M:%S')}] {m}", flush=True)
+from _console import make_log
+_log = make_log("curves")
 
 
 def main() -> None:

@@ -48,6 +48,9 @@ CONF = 1.0 - 2.0 * ALPHA  # 0.90; reject when the lower bound clears 0
 REAL_REGION_CELLS = (2814, 2212, 778, 593)
 
 
+from _console import head as _hprint
+
+
 def simulate(sizes, *, n_levels=10, mu=0.0, tau=0.15, cell_sd=0.05, obs_sd=0.05, seed=0):
     """Generate (prop, fwd, rev, cluster, cell) for clusters of the given per-cluster cell counts.
 
@@ -116,7 +119,7 @@ def gsweep(*, reps, mu, cells_per_cluster=40):
     use of within-cluster information should let it pull ahead in power as G (and thus df) grows,
     while both stay calibrated. Reports pseudobulk vs mixed only (naive is already shown to fail).
     """
-    print(f"\nG-sweep: power vs number of clusters  (balanced, {cells_per_cluster} cells/cluster, "
+    _hprint(f"\nG-sweep: power vs number of clusters  (balanced, {cells_per_cluster} cells/cluster, "
           f"reps={reps}, mu={mu})")
     head = f"{'G':>4}{'pseudobulk FPR':>16}{'mixed FPR':>12}{'pseudobulk pow':>16}{'mixed pow':>12}"
     print(head)
@@ -146,7 +149,7 @@ def main() -> None:
     layouts = {"balanced": balanced, "unbalanced": unbalanced}
     regimes = {"NULL (mu=0)": 0.0, f"SIGNAL (mu={args.mu})": args.mu}
 
-    print(f"\nHead-to-head CES inference calibration  (G=4 clusters, reps={args.reps}, "
+    _hprint(f"\nHead-to-head CES inference calibration  (G=4 clusters, reps={args.reps}, "
           f"one-sided alpha={ALPHA})")
     print(f"  balanced sizes   = {balanced}")
     print(f"  unbalanced sizes = {unbalanced}   (real CTX/STR/VEN/CC-ACO x {args.scale})\n")
@@ -174,7 +177,7 @@ def main() -> None:
 
     print("Read: under NULL a calibrated method holds rejection near alpha=0.05; naive should")
     print("      be inflated (pseudoreplication). Under SIGNAL, higher is better if calibrated.")
-    print(f"\nwrote {args.out}")
+    _hprint(f"\nwrote {args.out}")
 
     if args.gsweep:
         gsweep(reps=args.reps, mu=args.mu)

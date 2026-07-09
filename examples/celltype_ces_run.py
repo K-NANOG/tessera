@@ -12,8 +12,8 @@ import os
 import time
 
 
-def _log(m):
-    print(f"[ctces {time.strftime('%H:%M:%S')}] {m}", flush=True)
+from _console import make_log
+_log = make_log("ctces")
 
 
 def main() -> None:

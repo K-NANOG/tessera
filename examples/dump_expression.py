@@ -11,6 +11,9 @@ import argparse
 import os
 
 
+from _console import head
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
@@ -57,7 +60,7 @@ def main() -> None:
         celltype=adapter.center_celltypes.astype(str),
         region=adapter.center_regions.astype(str),
     )
-    print(f"wrote expression {adapter.actual_expression().shape} -> {args.out}", flush=True)
+    head(f"wrote expression {adapter.actual_expression().shape} -> {args.out}")
 
 
 if __name__ == "__main__":

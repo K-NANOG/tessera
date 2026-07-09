@@ -12,7 +12,8 @@ import os
 import time
 
 
-def _log(m): print(f"[score {time.strftime('%H:%M:%S')}] {m}", flush=True)
+from _console import make_log
+_log = make_log("score")
 
 
 def main() -> None:

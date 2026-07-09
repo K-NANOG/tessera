@@ -13,8 +13,8 @@ import os
 import time
 
 
-def _log(m):
-    print(f"[clust {time.strftime('%H:%M:%S')}] {m}", flush=True)
+from _console import make_log
+_log = make_log("clust")
 
 
 def main() -> None:

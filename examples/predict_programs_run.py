@@ -13,8 +13,8 @@ import os
 import time
 
 
-def _log(m):
-    print(f"[prog {time.strftime('%H:%M:%S')}] {m}", flush=True)
+from _console import make_log
+_log = make_log("prog")
 
 
 def main() -> None:

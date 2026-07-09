@@ -31,8 +31,8 @@ import time
 import numpy as np
 
 
-def _log(msg: str) -> None:
-    print(f"[repro {time.strftime('%H:%M:%S')}] {msg}", flush=True)
+from _console import make_log
+_log = make_log("repro")
 
 
 def main() -> None:

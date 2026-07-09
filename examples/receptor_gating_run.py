@@ -32,8 +32,8 @@ LIGAND_RECEPTOR = {
 }
 
 
-def _log(m):
-    print(f"[recep {time.strftime('%H:%M:%S')}] {m}", flush=True)
+from _console import make_log
+_log = make_log("recep")
 
 
 def main() -> None:
