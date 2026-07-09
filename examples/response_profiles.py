@@ -5,7 +5,7 @@ normalized forward and reverse response across center cells, at every perturbati
 resulting (interaction x 2*levels) table is the model-behaviour feature for response-profile
 similarity (which interactions respond alike), as opposed to gene-set-membership similarity.
 
-Run inside the spatialprop image, same setup as ``score_only.py``. No retraining.
+Run with the SpatialProp environment installed, same setup as ``score_only.py``. No retraining.
 """
 
 from __future__ import annotations

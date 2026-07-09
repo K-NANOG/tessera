@@ -1,7 +1,7 @@
 """Ligand–receptor biological prior (LIANA+ consensus resource) as a gene-set reference scorer.
 
 Phase 2 ships the **offline prior-knowledge path only**: load a curated LR resource
-(``mouseconsensus`` by default — 3,989 OmniPath-consensus mouse pairs, BSD-3, scverse), explode
+(``mouseconsensus`` by default, 3,989 OmniPath-consensus mouse pairs, BSD-3, scverse), explode
 multi-subunit complexes to single subunits, upper-case to the benchmark convention, and score a
 production/response gene-set pair for forward/reverse edge support. The scientific point is the
 *consensus* provenance: "no single CCC tool is ground truth" (Dimitrov 2022), so this is a
@@ -12,10 +12,10 @@ needs cells/expression; Phase 2 has neither. It is a pure scorer over gene sets.
 
 Expression-path APIs are documented (02-RESEARCH.md) and deliberately NOT implemented here, as
 they require an expression matrix that belongs to the gated Stage 1/3:
-  * consensus ``li.mt.rank_aggregate`` — RRA over 5 methods (cellphonedb, connectome, logfc,
+  * consensus ``li.mt.rank_aggregate``, RRA over 5 methods (cellphonedb, connectome, logfc,
     natmi, singlecellsignalr; CellChat is NOT in the default consensus);
   * individual named refs ``li.mt.cellphonedb`` / ``li.mt.cellchat``;
-  * spatial ``li.mt.bivariate`` (Moran's R) — symmetric/correlation-based → never a CES substitute.
+  * spatial ``li.mt.bivariate`` (Moran's R), symmetric/correlation-based → never a CES substitute.
 
 ``import liana`` transitively pulls numba/llvmlite (binary wheels, a known NixOS failure mode), so
 the import is lazy and guarded: on ImportError the loader falls back to liana's bundled
@@ -64,8 +64,8 @@ def load_lr_resource(name: str = "mouseconsensus", *, uppercase: bool = True) ->
 
     Returns a 2-column ``['ligand', 'receptor']`` DataFrame with multi-subunit complexes split to
     single subunits (no ``_`` survives in any cell) and, by default, symbols upper-cased to match
-    the benchmark's matching convention (``mouseconsensus`` ships mouse Title-case — ``Apoe``,
-    ``Erbb2_Erbb3`` — so without upper-casing every concordance silently zeroes).
+    the benchmark's matching convention (``mouseconsensus`` ships mouse Title-case, ``Apoe``,
+    ``Erbb2_Erbb3``, so without upper-casing every concordance silently zeroes).
 
     Parameters
     ----------
@@ -98,11 +98,11 @@ def load_lr_resource(name: str = "mouseconsensus", *, uppercase: bool = True) ->
         out["ligand"] = out["ligand"].str.upper()
         out["receptor"] = out["receptor"].str.upper()
     # Canonicalize to an edge SET, not a multiset. explode_complexes lists the same single-subunit
-    # (ligand, receptor) edge once per complex that shares the subunit — e.g. (Amh, Amhr2) appears
+    # (ligand, receptor) edge once per complex that shares the subunit, e.g. (Amh, Amhr2) appears
     # 3× because Amhr2 is a subunit of 3 distinct receptor complexes. Reduced to ['ligand',
     # 'receptor'] those are the same edge. Receptor complexes are larger/more common than ligand
     # complexes, so the redundancy is direction-skewed; leaving it in inflates reverse edge counts
-    # and corrupts the forward-vs-reverse direction-sanity signal the 02-02 audit consumes. Dedup
+    # and corrupts the forward-vs-reverse direction-sanity signal the concordance audit consumes. Dedup
     # after upper-casing (which can itself merge case-variant rows) yields the canonical edge table.
     return out.drop_duplicates().reset_index(drop=True)
 
@@ -114,7 +114,7 @@ class LREdgeSupport:
     ``n_forward`` counts resource edges whose ligand is in the production set and receptor in the
     response set (sender→receiver orientation). ``n_reverse`` is the mirror (ligand∈response ∧
     receptor∈production). The forward-vs-reverse asymmetry is the direction-sanity signal the
-    concordance audit (02-02) consumes — a GO production/response pair oriented as sender/receiver
+    concordance audit consumes, a GO production/response pair oriented as sender/receiver
     should show forward dominance.
 
     ``forward_edges`` / ``reverse_edges`` are the matched ``(ligand, receptor)`` tuples.
@@ -146,7 +146,7 @@ def lr_edge_support(
         ``ligand_complex``/``receptor_complex`` columns (the un-exploded complex grouping) for
         strict-policy subunit-completeness checks.
     policy:
-        ``"lenient"`` (default) counts an edge if its single ligand/receptor are present — matches
+        ``"lenient"`` (default) counts an edge if its single ligand/receptor are present, matches
         the graded-concordance framing. ``"strict"`` requires *all* subunits of a complex to be
         present; since :func:`load_lr_resource` already explodes to single subunits, strict and
         lenient diverge only when callers pass un-exploded complex rows (i.e. the ``*_complex``

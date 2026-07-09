@@ -1,8 +1,8 @@
-"""Score a *pre-trained* SpatialProp model through tessera — no retrain.
+"""Score a *pre-trained* SpatialProp model through tessera, no retrain.
 
 Loads a saved ``model.pth`` and runs Route B (the SpatialPropAdapter) over the benchmark at a
 chosen test-set ``augment_hop``. Used to probe what drives the CES gap (e.g. base vs augmented
-test) without the multi-hour training. Run inside the spatialprop image.
+test) without the multi-hour training. Run with the SpatialProp environment installed.
 """
 
 from __future__ import annotations

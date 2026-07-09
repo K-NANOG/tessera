@@ -1,18 +1,18 @@
-"""SpatialProp adapter — drives Sun/Buendia's spatial GNN through the CES protocol.
+"""SpatialProp adapter, drives Sun/Buendia's spatial GNN through the CES protocol.
 
 This is the single integration point between ``tessera`` (the model-agnostic CES
 harness) and ``spatial_gnn`` (the SpatialProp reference model, ``abuendia/spatial-prop``).
 It implements :class:`tessera.ces.PerturbationModel` by *reusing* SpatialProp's own
-``predict`` / ``temper`` / ``perturb_by_multiplier`` — none of the GIN, the SparseRenorm
+``predict`` / ``temper`` / ``perturb_by_multiplier``, none of the GIN, the SparseRenorm
 tempering, or the spatial-graph construction is reimplemented here (reimplementing them
 would shift the CES away from the published value).
 
-**Faithfulness note — raw vs log1p gene-set sums.** SpatialProp's repo carries two
+**Faithfulness note, raw vs log1p gene-set sums.** SpatialProp's repo carries two
 conventions: ``metric_utils.get_gene_set_sum_of_log1p`` (used only for *plotting*) and the
 actual scoring path in ``scripts/run_go_causal_eval.py``, which sums the **raw** expression
 (``torch.sum(actual[bi, idx])``, no log1p). The published mean CES ≈ 0.094 comes from the
 *raw* path, so this adapter sums raw by default (``log1p=False``), and the harness's own
-``response.gene_set_sum`` now also defaults to raw — both paths agree with the scoring
+``response.gene_set_sum`` now also defaults to raw, both paths agree with the scoring
 convention; ``log1p=True`` reproduces the plotting helper only.
 
 The adapter holds the model plus the test graphs and, per interaction, computes for every
@@ -31,7 +31,7 @@ from collections.abc import Sequence
 import numpy as np
 import torch
 
-# SpatialProp (the cloned ``spatial_gnn`` package) — reused verbatim, never reimplemented.
+# SpatialProp (the cloned ``spatial_gnn`` package), reused verbatim, never reimplemented.
 from spatial_gnn.models.gnn_model import GNN
 from spatial_gnn.utils.perturbation_utils import perturb_by_multiplier, predict, temper
 
@@ -89,7 +89,7 @@ class SpatialPropAdapter:
     gene_names : sequence of str
         Column labels of the model's gene axis (upper-cased internally).
     device : str
-        Torch device; CPU for the pinned Stage-1 image.
+        Torch device; CPU for a CPU environment.
     temper_method : str
         Tempering method passed to SpatialProp's ``temper`` (default the paper's SparseRenorm).
     log1p : bool
@@ -207,7 +207,7 @@ class SpatialPropAdapter:
         Returns a length-``n_genes`` vector = mean over center cells of (predicted perturbed −
         predicted unperturbed) for every gene in the panel. ``reduce="top"`` uses the maximum
         perturbation level (the strongest response); ``reduce="mean"`` averages over levels. Unlike
-        :meth:`predict_normalized_response` this is NOT restricted to a measured gene set — it is
+        :meth:`predict_normalized_response` this is NOT restricted to a measured gene set, it is
         the model's full predicted transcriptomic response, the object a model-level validation
         scores against an independent experimental signature.
         """
@@ -267,8 +267,8 @@ def make_random_model(
 ) -> GNN:
     """A small randomly-initialised SpatialProp GIN for plumbing tests (not for the number).
 
-    Matches the reproduction architecture in kind — ``method="GIN"``, ``pool="center"``,
-    ``output_dim == n_genes`` — at a smaller width so a forward pass is cheap.
+    Matches the reproduction architecture in kind, ``method="GIN"``, ``pool="center"``,
+    ``output_dim == n_genes``, at a smaller width so a forward pass is cheap.
     """
     return GNN(
         hidden_channels=hidden_channels,

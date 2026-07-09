@@ -1,4 +1,4 @@
-"""tessera — model-agnostic harness + calibration for CausalInteractionBench.
+"""tessera, model-agnostic harness + calibration for CausalInteractionBench.
 
 The Causality Enrichment Score (CES = rho_forward - rho_reverse) and everything needed to
 report it honestly: confidence intervals (Zou 2007, dependent overlapping correlations),

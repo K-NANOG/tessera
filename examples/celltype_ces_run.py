@@ -2,7 +2,7 @@
 
 Tests the SpatialProp paper's claim (Fig 4E) that CES is "generally consistent across cell
 types": does any interaction localize its causal signal to a single receiver cell type? Reuses
-``score_only`` setup; emits one row per (term, receiver celltype). Run inside the spatialprop image.
+``score_only`` setup; emits one row per (term, receiver celltype). Run with the SpatialProp environment installed.
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ def main() -> None:
     gene_names = np.char.upper(np.asarray(test.gene_names).astype(str))
     adapter = SpatialPropAdapter(model, loader, gene_names=gene_names, device=device)
 
-    # sanity: the center-celltype extraction is container-validated only — confirm it here.
+    # sanity: the center-celltype extraction is container-validated only, confirm it here.
     cts, counts = np.unique(adapter.center_celltypes.astype(str), return_counts=True)
     _log(f"center celltypes ({len(cts)}): "
          + ", ".join(f"{c}={n}" for c, n in zip(cts, counts, strict=True)))

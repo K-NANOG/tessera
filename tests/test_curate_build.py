@@ -1,7 +1,7 @@
 """Behavior tests for step 2 of curation: GO-ID table -> sender/receiver gene lists.
 
 Heavy gene-collection tests run on a single high-confidence mediator (cytokine) to keep the
-suite fast; the full 234-mediator regeneration is exercised by the CLI / 01-04.
+suite fast; the full 234-mediator regeneration is exercised by the CLI.
 """
 
 from __future__ import annotations

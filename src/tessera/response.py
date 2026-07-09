@@ -39,7 +39,7 @@ def gene_set_sum(
     expr : ndarray, shape (n_cells, n_genes)
     var_names : sequence of gene symbols labelling the columns of ``expr``
     gene_set : gene symbols to sum over (matched case-insensitively)
-    log1p : if False (default), sum raw expression — matching the benchmark's scoring
+    log1p : if False (default), sum raw expression, matching the benchmark's scoring
         path (``run_go_causal_eval.py``) and the published CES ≈ 0.094. Set True only to
         reproduce the ``get_gene_set_sum_of_log1p`` plotting helper (not used for CES).
 

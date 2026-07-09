@@ -2,10 +2,10 @@
 
 Validates the *integration* (shapes, gene-set masking, normalization, level alignment,
 ``run_term`` wiring) on the 8 MB ``small_data.h5ad`` dry-run subset with a tiny
-randomly-initialised GIN. It does **not** check the published CES number — that is the real
-training run in 03-03.
+randomly-initialised GIN. It does **not** check the published CES number, that is the real
+full training run.
 
-The whole module skips cleanly when the heavy Stage-1 stack is unavailable (bare host), so
+The whole module skips cleanly when the heavy ML stack is unavailable (bare host), so
 the rest of the suite stays green outside the Docker environment.
 """
 
@@ -16,8 +16,8 @@ import os
 import numpy as np
 import pytest
 
-# Skip the entire module unless the Stage-1 ML stack + the spatial_gnn clone are importable.
-pytest.importorskip("torch", reason="Stage-1 ML stack absent (run inside the spatialprop image)")
+# Skip the entire module unless the ML stack + the spatial_gnn package are importable.
+pytest.importorskip("torch", reason="ML stack absent (run with the SpatialProp environment installed)")
 pytest.importorskip("torch_geometric", reason="torch-geometric absent")
 pytest.importorskip("spatial_gnn", reason="spatial-prop clone not on PYTHONPATH")
 pytest.importorskip("squidpy", reason="squidpy absent")

@@ -4,8 +4,8 @@ For each ligand whose cognate receptor is in the 300-gene panel, perturb the lig
 record, per center cell: the predicted response magnitude (L2 over the panel, EXCLUDING the receptor
 gene so the test is not circular), the cell's actual cognate-receptor expression, its cell type, and
 its tissue region. A pure-Python analysis then asks, within cell type and cluster-robust over
-regions, whether response tracks receptor expression — a biochemical, tissue-agnostic, OOD-invariant
-test of whether the model learned ligand-receptor specificity. Run in the spatialprop image (base
+regions, whether response tracks receptor expression, a biochemical, tissue-agnostic, OOD-invariant
+test of whether the model learned ligand-receptor specificity. Run with the SpatialProp environment (base
 config, no GPU needed).
 """
 

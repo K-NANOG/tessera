@@ -10,7 +10,7 @@ from tessera.ces import ces_from_arrays
 
 
 def _synthetic(n_levels=10, n_cells=40, slope=0.5, seed=0):
-    """Forward response rising with level (causal), reverse flat — a clean positive-CES case."""
+    """Forward response rising with level (causal), reverse flat, a clean positive-CES case."""
     rng = np.random.default_rng(seed)
     levels = np.power(10.0, np.linspace(0, 1, n_levels))
     prop = np.repeat(levels, n_cells)

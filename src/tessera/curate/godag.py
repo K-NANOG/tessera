@@ -2,7 +2,7 @@
 
 The benchmark grounds each interaction in GO IDs. To recover *all* genes annotated to a term
 we must walk to its more-specific descendants over a chosen set of relation types (is_a +
-part_of by default). This is done explicitly here -- NOT via goatools `propagate_counts`,
+part_of by default). This is done explicitly here, NOT via goatools `propagate_counts`,
 which is an enrichment-counting facility with different semantics (see PROJECT.md Q3 caveat).
 
 GO data (`go-basic.obo`, `mgi.gaf`) is resolved from ``$TESSERA_GO_DATA`` (default
@@ -19,7 +19,7 @@ _ENV_VAR = "TESSERA_GO_DATA"
 _DEFAULT_DIR = "data/go"
 
 #: Relation types traversed downward by default. ``is_a`` is the subsumption backbone.
-#: 01-04 settled this empirically: ``is_a`` *alone* reproduces the shipped 133 best (mean
+#: Settled empirically: ``is_a`` *alone* reproduces the shipped 133 best (mean
 #: Jaccard 0.976); adding ``part_of`` over-propagates and lowers concordance. ``part_of`` (and
 #: ``regulates``) remain available via the ``relations`` argument for callers who want them.
 DEFAULT_RELATIONS = frozenset({"is_a"})
@@ -59,7 +59,7 @@ def descendants(
 
     Traverses *downward*: ``is_a`` via each term's children, every other relation ``r`` via
     the reverse map ``relationship_rev[r]`` (terms that point at this term through ``r``).
-    Returns an empty set for an unknown/obsolete id -- never raises.
+    Returns an empty set for an unknown/obsolete id, never raises.
     """
     dag = godag if godag is not None else load_godag(data_path)
     if go_id not in dag:

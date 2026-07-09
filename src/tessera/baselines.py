@@ -1,4 +1,4 @@
-"""Perturbation-blind baselines -- the metric's artifact test.
+"""Perturbation-blind baselines, the metric's artifact test.
 
 A predictor that ignores the perturbation produces a level-independent response, so its CES
 must be ~0. If such a baseline scored a positive CES, the metric would be rewarding something

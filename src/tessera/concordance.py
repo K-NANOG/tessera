@@ -2,16 +2,16 @@
 relates to the LIANA+ ligand–receptor prior.
 
 For each of the 133 benchmark interactions we ask a single graded question: does the LR prior
-(``mouseconsensus`` by default, from 02-01) contain an edge whose **ligand ∈ production** and
+(``mouseconsensus`` by default) contain an edge whose **ligand ∈ production** and
 **receptor ∈ response** (forward, sender→receiver), and how does that compare to the reverse?
-We report this as *construct characterization* — interaction-level and gene-level hit rates,
+We report this as *construct characterization*, interaction-level and gene-level hit rates,
 forward-vs-reverse direction sanity, lenient-vs-strict complex policy, and a symmetric-resource
-cross-check — **not** a binary pass/fail validation.
+cross-check, **not** a binary pass/fail validation.
 
 Partial overlap is expected BY CONSTRUCTION: a GO production/response gene set carries synthesis
 enzymes, transporters and downstream signaling, not just the ligand/receptor pair, so a GO set is
 a proper superset of the LR genes. The audit therefore measures graded agreement, never declaring
-the LR prior ground truth — "no single CCC tool is ground truth" (Dimitrov 2022).
+the LR prior ground truth, "no single CCC tool is ground truth" (Dimitrov 2022).
 
 This module consumes the upper-cased, complex-exploded edge table produced by
 :func:`tessera.lr.load_lr_resource`; it never re-loads or re-cases raw resources (Pitfall 2/3).
@@ -41,7 +41,7 @@ class TermLRConcordance:
     ``n_forward`` / ``n_reverse`` are LR edges matched in the sender→receiver and the mirror
     orientation (from :func:`tessera.lr.lr_edge_support`). ``ligand_coverage`` is the fraction
     of the production set that appears as a ligand anywhere in the resource; ``receptor_coverage``
-    the fraction of the response set appearing as a receptor — gene-level reach, independent of
+    the fraction of the response set appearing as a receptor, gene-level reach, independent of
     whether the two ends pair up into an edge.
     """
 
@@ -68,7 +68,7 @@ class LRConcordanceReport:
 
     Mirrors the aggregate-over-per-item idiom of
     :class:`tessera.curate.validate.ConcordanceReport`, but the audited quantity is edge-hit
-    support over an LR resource, not gene-set Jaccard vs the shipped pairs — hence a distinct report
+    support over an LR resource, not gene-set Jaccard vs the shipped pairs, hence a distinct report
     type. All headline numbers are computed properties so the per-term list is the single source of
     truth.
     """
@@ -128,7 +128,7 @@ class LRConcordanceReport:
 
     @property
     def forward_reverse_ratio(self) -> float:
-        """Σforward / max(1, Σreverse) — direction sanity; >1 means forward dominates."""
+        """Σforward / max(1, Σreverse), direction sanity; >1 means forward dominates."""
         return self.total_forward_edges / max(1, self.total_reverse_edges)
 
     def worst_terms(self, n: int = 10) -> list[TermLRConcordance]:
@@ -196,7 +196,7 @@ def audit_go_vs_lr(
 def format_lr_concordance(
     report: LRConcordanceReport, *, title: str = "GO-vs-LR concordance"
 ) -> str:
-    """Concise, honest, his-style graded summary — no binary verdict, no unverified decimals.
+    """Concise, honest, his-style graded summary, no binary verdict, no unverified decimals.
 
     Reports the headline graded numbers (forward hit-rate, direction dominance, mean forward edges,
     gene-level coverage) and the framing that partial overlap is BY CONSTRUCTION, so this is
@@ -208,7 +208,7 @@ def format_lr_concordance(
     direction = (
         "forward dominates reverse"
         if forward_dominates
-        else "reverse ≥ forward — direction sanity NOT met (recorded as a finding)"
+        else "reverse ≥ forward, direction sanity NOT met (recorded as a finding)"
     )
     closing = (
         "Forward-over-reverse dominance here is the signal that the GO orientation aligns with"
@@ -216,7 +216,7 @@ def format_lr_concordance(
         else "Forward-over-reverse dominance would signal GO orientation aligning with sender→"
         "receiver; here forward and reverse are near-parity (ratio≈1), so the GO"
         " production/response construct does NOT impose a strong LR sender→receiver orientation"
-        " — itself an honest finding, consistent across the mouse and human resources."
+        ", itself an honest finding, consistent across the mouse and human resources."
     )
     lines = [
         f"=== {title} ({report.resource}, policy={report.policy}) ===",
@@ -233,7 +233,7 @@ def format_lr_concordance(
         f"mean receptor coverage (response genes that are LR receptors): "
         f"{report.mean_receptor_coverage:.1%}",
         "",
-        "Reading: partial overlap is expected BY CONSTRUCTION — a GO production/response set is a",
+        "Reading: partial overlap is expected BY CONSTRUCTION, a GO production/response set is a",
         "proper superset of the LR pair (it also carries synthesis enzymes, transporters,",
         "downstream signaling), so this is graded construct characterization, NOT a pass/fail",
         "validation. The",
@@ -251,7 +251,7 @@ def audit_both_resources(
 
     Runs the audit on ``mouseconsensus`` (mouse, primary) and the human ``consensus`` resource
     (both upper-cased by :func:`tessera.lr.load_lr_resource`). The benchmark symbols are mouse
-    upper-cased; the human ``consensus`` cross-check is an orthology/casing robustness probe —
+    upper-cased; the human ``consensus`` cross-check is an orthology/casing robustness probe -
     disagreement between the two flags casing/orthology effects, NOT biology.
     """
     if benchmark is None:

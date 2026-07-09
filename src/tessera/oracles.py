@@ -1,7 +1,7 @@
 """Synthetic oracle models.
 
 These fabricate normalized responses with no data and no real model, so the whole harness --
-CES, calibration, aggregation -- can be exercised and validated end to end. A causal oracle
+CES, calibration, aggregation, can be exercised and validated end to end. A causal oracle
 responds to the perturbed *sender* set and stays flat in reverse (CES > 0); an anti-causal one
 inverts that (CES < 0); random and neutral oracles carry no directional signal (CES ~ 0).
 
@@ -134,7 +134,7 @@ class CelltypeLocalizedOracle(_OracleBase):
 
     The ground truth for the cell-type-resolved path (Phase 4): when scored by
     :func:`tessera.ces.celltype_ces` / ``run_*_celltype``, the enrichment must localize to
-    ``target_celltype`` (CES > 0) and read ~0 for every other cell type — the cell-type analogue
+    ``target_celltype`` (CES > 0) and read ~0 for every other cell type, the cell-type analogue
     of the transcript-count-matched neutral control. Exposes :attr:`celltypes`, the per-cell
     receiver labels aligned to the response rows, to feed straight into the celltype scorers.
 

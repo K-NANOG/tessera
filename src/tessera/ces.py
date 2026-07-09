@@ -117,7 +117,7 @@ def ces_from_arrays(
 
     Each input is one entry per (center cell × perturbation level): ``prop`` the perturbation
     level, ``fwd``/``rev`` the normalized forward/reverse responses. This scores arrays produced
-    *elsewhere* — e.g. SpatialProp's own ``run_go_causal_eval`` ``*_results.csv`` (Route A) — with
+    *elsewhere*, e.g. SpatialProp's own ``run_go_causal_eval`` ``*_results.csv`` (Route A), with
     the exact same contrast and calibration the live harness uses, so tessera's scorer can be
     checked against the model author's saved outputs. Non-finite rows are dropped.
     """
@@ -171,7 +171,7 @@ def ces_from_arrays_clustered(
 
     When a per-row ``cell`` label is supplied, a :class:`~tessera.calibration.MixedCI` (the
     NEBULA-class mixed-effects estimator: per-cell CES with a cluster random intercept) is attached
-    as ``mixed_ci`` — an independent, convergent cross-check on the same pseudoreplication fix.
+    as ``mixed_ci``, an independent, convergent cross-check on the same pseudoreplication fix.
     """
     res = ces_from_arrays(prop, fwd, rev, term=term)
     res.cluster_ci = cluster_ces_inference(
@@ -213,8 +213,8 @@ def celltype_ces(
     (receiver) cell's type for that row. For every cell type with at least ``min_cells`` center
     cells, the CES is the *same* ``spearman(prop, fwd) - spearman(prop, rev)`` contrast as
     :func:`ces_from_arrays`, computed within that type's rows. Types below the floor (his
-    ``min_pairs = 50`` convention) are returned as **under-powered** — a ``CESResult`` with NaN
-    ces and the real ``n_cells`` recorded — never silently dropped.
+    ``min_pairs = 50`` convention) are returned as **under-powered**, a ``CESResult`` with NaN
+    ces and the real ``n_cells`` recorded, never silently dropped.
 
     The math is defined once: each above-floor group is scored by reusing ``ces_from_arrays``.
     A single-cell-type input therefore reduces exactly to the pooled ``ces_from_arrays`` result.
@@ -467,7 +467,7 @@ def run_term_celltype(
     conf: float = 0.95,
     seed: int = 0,
 ) -> list[CESResult]:
-    """Score one interaction resolved by *receiver* (center) cell type — no model re-run vs pooled.
+    """Score one interaction resolved by *receiver* (center) cell type, no model re-run vs pooled.
 
     Builds the forward/reverse responses exactly as :func:`run_term` (same both-directions finite
     gate), then broadcasts each surviving cell's center cell type across the perturbation levels and
@@ -522,7 +522,7 @@ def run_benchmark_by_celltype(
     """Receiver-cell-type-resolved benchmark: one row per (term, receiver celltype).
 
     The pooled :func:`run_benchmark` is untouched; this is the Tier-2 win that is native to the
-    data — neither SpatialProp's ``run_go_causal_eval`` nor ``abuendia/spatial-prop`` ships
+    data, neither SpatialProp's ``run_go_causal_eval`` nor ``abuendia/spatial-prop`` ships
     per-celltype CES, yet the model's center cell types make it pure aggregation (no GPU, no
     re-run). BH-FDR q-values are computed across **all** (term, celltype) cells; under-powered
     cells (NaN p-value) are carried through the correction unchanged.

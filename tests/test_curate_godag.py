@@ -1,7 +1,7 @@
 """Invariant tests for the relation-typed descendant traversal (``curate.godag``).
 
 ``descendants`` is the graph primitive under ``genes_for_term``: a downward walk of the GO DAG
-over a chosen relation set. Its contract (01-02 / VERIFY I7) is precise -- it returns GO IDs
+over a chosen relation set. Its contract is precise, it returns GO IDs
 *strictly more specific than* the source, never the source itself, even when a ``regulates``
 edge forms a cycle back to the start. These tests lock that contract directly (the existing
 suite only exercises it transitively through ``genes_for_term``), plus the monotonicity,
@@ -34,12 +34,12 @@ def dag(go_data_path):
 
 
 def test_default_relations_is_isa_only():
-    # Regression lock on the 01-04 empirically-settled default (drift here changes every pair).
+    # Regression lock on the empirically-settled default (drift here changes every pair).
     assert DEFAULT_RELATIONS == frozenset({"is_a"})
 
 
 def test_descendants_excludes_self_for_every_relation_set(go_data_path):
-    # VERIFY I7 / commit b6733d8 regression: the source is never in its own descendant set,
+    # Regression: the source is never in its own descendant set,
     # including under +regulates where GO cycles are possible.
     for relations in ({"is_a"}, {"is_a", "part_of"}, ALL_RELATIONS):
         result = descendants(CYTOKINE_PROD, relations=relations, data_path=go_data_path)

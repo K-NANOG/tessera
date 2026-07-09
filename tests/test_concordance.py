@@ -1,8 +1,8 @@
 """Behavior tests for the graded GO-vs-LR concordance audit.
 
-Skipped wholesale if the optional ``lr`` extra (``liana``) is absent, mirroring 02-01's test, so
+Skipped wholesale if the optional ``lr`` extra (``liana``) is absent, mirroring the LR loader's test, so
 the suite stays green on a machine without it. The tests assert the audit is GRADED (the whole
-point — partial overlap by construction), direction sanity is reported honestly (xfail-with-reason
+point, partial overlap by construction), direction sanity is reported honestly (xfail-with-reason
 rather than masked when it does not hold on real data), policy ordering, a deterministic
 resource-independent core, and the symmetric-resource robustness cross-check.
 """
@@ -51,7 +51,7 @@ def test_report_schema_is_graded_not_binary(real_report):
         assert 0.0 <= t.ligand_coverage <= 1.0
         assert 0.0 <= t.receptor_coverage <= 1.0
     # the headline hit-rate is a strict-interior fraction: SOME but not ALL interactions carry a
-    # forward edge — proves graded partial overlap, the entire reason this audit exists.
+    # forward edge, proves graded partial overlap, the entire reason this audit exists.
     frac = real_report.frac_with_forward_edge
     assert isinstance(frac, float)
     assert 0.0 < frac < 1.0
@@ -69,7 +69,7 @@ def test_direction_sanity_holds_or_is_recorded(real_report):
             f"direction sanity not met: forward/reverse={ratio:.2f} "
             f"(Σfwd={real_report.total_forward_edges}, Σrev={real_report.total_reverse_edges}). "
             "GO production/response sets are large supersets, so they do not impose a strong "
-            "LR sender→receiver orientation — an honest finding, not a bug."
+            "LR sender→receiver orientation, an honest finding, not a bug."
         )
     assert ratio >= 1.0
 

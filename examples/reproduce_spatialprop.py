@@ -1,4 +1,4 @@
-"""End-to-end SpatialProp reproduction driver (Stage-1; requires the spatialprop image).
+"""End-to-end SpatialProp reproduction driver (requires the SpatialProp environment: torch + the spatial_gnn package).
 
 Trains the SpatialProp GIN on aging-coronal per the repo's canonical config, then scores the
 133 CausalInteractionBench interactions two ways and reconciles them to the published mean
@@ -16,7 +16,7 @@ Run inside the container, e.g.::
 
     docker run --rm --network=host -v "$PWD":/work -w /work \
       -e PYTHONPATH=/work/tessera/src:/work/spatial-prop/src \
-      spatialprop:stage1 python tessera/examples/reproduce_spatialprop.py --debug
+      python tessera/examples/reproduce_spatialprop.py --debug
 
 ``--debug`` trains on one mouse / two terms / two epochs to validate the pipeline cheaply;
 omit it for the full reproduction.
@@ -91,7 +91,7 @@ def main() -> None:
     if args.route in ("A", "both"):
         try:
             _route_a(trained_path, args)
-        except Exception as e:  # noqa: BLE001 — Route A is a cross-check; never lose Route B over it
+        except Exception as e:  # noqa: BLE001, Route A is a cross-check; never lose Route B over it
             _log(f"Route A FAILED ({type(e).__name__}: {e}).")
             _log("Route A runs SpatialProp's run_go_causal_eval verbatim, which assumes CUDA "
                  "(perturb_by_multiplier defaults device='cuda'); it needs a GPU pod. "

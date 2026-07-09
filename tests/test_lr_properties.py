@@ -1,10 +1,10 @@
 """Property-based + boundary tests for the LR prior: the pure edge-support scorer and the loader.
 
-02-01 ships ``lr_edge_support`` as a *pure, resource-agnostic* set-algebra scorer — exactly the
+The lr module ships ``lr_edge_support`` as a *pure, resource-agnostic* set-algebra scorer, exactly the
 shape that should be pinned with algebraic invariants rather than a couple of hand examples. We
 drive Hypothesis through the public scorer over synthetic edge tables to lock its contracts:
 forward/reverse swap symmetry, count↔list consistency, membership soundness, superset
-monotonicity, and row-counting (the scorer counts rows; canonicalization is the *loader's* job —
+monotonicity, and row-counting (the scorer counts rows; canonicalization is the *loader's* job -
 the layering the VERIFY pass established when it fixed the multiset bug). A naive set-based
 reference gives a differential (model-based) check.
 
@@ -141,7 +141,7 @@ def test_nan_cells_do_not_match_and_do_not_crash():
 
 
 def test_strict_equals_lenient_on_plain_exploded_table():
-    """With no ``*_complex`` columns, strict and lenient are identical by construction (02-01)."""
+    """With no ``*_complex`` columns, strict and lenient are identical by construction."""
     edges = _edges([("A", "X"), ("B", "Y"), ("A", "Y")])
     prod, resp = ["A", "B"], ["X", "Y"]
     lenient = lr_edge_support(prod, resp, edges, policy="lenient")
@@ -193,7 +193,7 @@ def test_uppercase_false_preserves_source_casing():
     """``uppercase=False`` returns the resource's native casing (mouse Title-case)."""
     df = load_lr_resource("mouseconsensus", uppercase=False)
     assert not df.empty
-    # mouseconsensus is mouse Title-case (Dll1, Apoe, ...) — so NOT every ligand is upper-case.
+    # mouseconsensus is mouse Title-case (Dll1, Apoe, ...), so NOT every ligand is upper-case.
     assert not df["ligand"].str.isupper().all()
 
 

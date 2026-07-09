@@ -2,7 +2,7 @@
 
 The pure-metric tests run with no GO data. The sweep test consumes the shipped
 ``go_ids_dataframe.csv`` and the pinned obo+gaf, ranks the 8 configs, and asserts the winner
-reproduces the shipped pairs well -- printing the ranked table for the record.
+reproduces the shipped pairs well, printing the ranked table for the record.
 """
 
 from __future__ import annotations
@@ -101,7 +101,7 @@ def test_sweep_winner_reproduces_shipped(sweep_result):
     assert best.n_terms == 133  # measured over the full shipped set
     # Empirical finding (faithfulness proof): the shipped benchmark was built with is_a-only
     # propagation and *no* evidence-code filtering (IEA kept). This reproduces the shipped 133
-    # near-perfectly and closes the 01-03 4-pair gap (zero completeness drop-outs).
+    # near-perfectly and closes the 4-pair gap (zero completeness drop-outs).
     assert best_row["propagate"]
     assert best_row["relations"] == "is_a"
     assert best_row["evidence"] == "include_IEA"
@@ -110,8 +110,8 @@ def test_sweep_winner_reproduces_shipped(sweep_result):
 
 
 def test_excluding_iea_drops_pairs(sweep_result):
-    # Why the 01-03 gap existed: dropping IEA annotations loses ~4 pairs to the completeness
-    # rule. Including IEA recovers them -- the central question 01-04 settles.
+    # Why the gap existed: dropping IEA annotations loses ~4 pairs to the completeness
+    # rule. Including IEA recovers them, the central question the config sweep settles.
     _, reports = sweep_result
     incl = reports["is_a / include_IEA"]
     excl = reports["is_a / exclude_IEA"]

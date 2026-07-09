@@ -2,8 +2,8 @@
 
 The primitive (`tessera.curate.genes_for_term`) is the unit every benchmark pair is
 built from: it expands a GO ID over its relation-typed descendants and unions the mouse-GAF
-annotations. Tests assert observable behavior (membership, set algebra) -- not goatools
-internals -- so they survive an implementation swap.
+annotations. Tests assert observable behavior (membership, set algebra), not goatools
+internals, so they survive an implementation swap.
 
 `GO:0001819` = "positive regulation of cytokine production": one of the 30 GO IDs whose union
 forms the shipped `production_cytokine` pair, and a known annotation parent of Il6 -> IL6.

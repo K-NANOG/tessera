@@ -1,7 +1,7 @@
 """Behavior tests for the ligand–receptor prior: resource loading + edge-support scorer.
 
 The whole module is skipped if the optional ``lr`` extra (``liana``) is absent, so the suite
-stays green on a machine without it — mirroring how the curate tests tolerate their optional dep.
+stays green on a machine without it, mirroring how the curate tests tolerate their optional dep.
 Tests assert observable behavior: casing (Pitfall 2), complex explosion (Pitfall 3), forward/reverse
 direction independence, and lenient≥strict policy ordering.
 """
@@ -52,7 +52,7 @@ def test_ligands_intersect_benchmark_symbols(edges, bench_path):
         bench_symbols.update(prod)
         bench_symbols.update(resp)
     assert bench_symbols, "expected a non-empty benchmark symbol universe"
-    assert set(edges["ligand"]) & bench_symbols, "no ligand intersects benchmark — casing wrong?"
+    assert set(edges["ligand"]) & bench_symbols, "no ligand intersects benchmark, casing wrong?"
 
 
 def test_edge_support_forward_reverse_independent():
@@ -77,7 +77,7 @@ def test_edge_support_zero_overlap_no_crash():
 
 def test_strict_policy_le_lenient_on_complexes():
     """With un-exploded *_complex columns, strict (all subunits) ≤ lenient (any subunit)."""
-    # ligand complex A_B, receptor complex X — exploded to two subunit rows
+    # ligand complex A_B, receptor complex X, exploded to two subunit rows
     table = pd.DataFrame(
         {
             "ligand": ["A", "B"],

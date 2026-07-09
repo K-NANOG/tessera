@@ -3,7 +3,7 @@
 The benchmark's headline number (mean CES ~ 0.094) is the *unfiltered* mean difference-of-
 Spearman over the adequately-captured interactions (>=1 sender and >=1 receiver gene). The
 preprint applies a positive-forward filter only as a SEPARATE downstream step, reported
-qualitatively ("generally positive CES") with no published number -- so it does NOT condition
+qualitatively ("generally positive CES") with no published number, so it does NOT condition
 the 0.094. The positive-forward filter can still inflate a mean, so we expose CES both with and
 without it (and never compare a positive-forward mean against 0.094 as if like-for-like), plus a
 one-row-per-interaction table in the benchmark's output style.
@@ -52,14 +52,14 @@ def aggregate_ces(results: list[CESResult]) -> dict:
 class CelltypeLeaderboard:
     """Decision-grade views of the per-(term, receiver-celltype) CES matrix.
 
-    - ``by_interaction[term]``  — receiver cell types ranked by CES for one interaction
+    - ``by_interaction[term]``, receiver cell types ranked by CES for one interaction
       ("which cell types are causally enriched for interaction X?").
-    - ``by_celltype[celltype]`` — interactions ranked by CES for one receiver cell type
+    - ``by_celltype[celltype]``, interactions ranked by CES for one receiver cell type
       ("what does cell type Y respond to?").
-    - ``celltype_summary``      — one row per receiver cell type with the selection-aware
+    - ``celltype_summary``, one row per receiver cell type with the selection-aware
       (pre/post positive-forward) CES summary, ranked by post-filter mean CES.
 
-    Under-powered cells (NaN CES — below the ``celltype_ces`` ``min_cells`` floor) are **kept**
+    Under-powered cells (NaN CES, below the ``celltype_ces`` ``min_cells`` floor) are **kept**
     in the ranked frames (flagged ``underpowered=True``, sorted last) but **excluded** from the
     summary means, so they are visible yet never inflate or deflate the headline numbers.
     """
@@ -70,9 +70,9 @@ class CelltypeLeaderboard:
 
 
 def celltype_leaderboard(df: pd.DataFrame, top: int | None = None) -> CelltypeLeaderboard:
-    """Build leaderboards + per-celltype selection-aware summaries from the long 04-01 frame.
+    """Build leaderboards + per-celltype selection-aware summaries from the long per-celltype frame.
 
-    Pure pandas over the (term × celltype) table — no CES is recomputed. ``top`` truncates each
+    Pure pandas over the (term × celltype) table, no CES is recomputed. ``top`` truncates each
     ranked frame to its best ``top`` rows.
     """
     if df.empty or "celltype" not in df.columns:

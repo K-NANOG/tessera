@@ -1,13 +1,13 @@
-"""``tessera-curate`` -- regenerate CausalInteractionBench from pinned obo+gaf.
+"""``tessera-curate``, regenerate CausalInteractionBench from pinned obo+gaf.
 
 Two modes:
-  * ``--from-table go_ids_dataframe.csv`` -- gene-lists only: take the shipped GO-ID table and
+  * ``--from-table go_ids_dataframe.csv``, gene-lists only: take the shipped GO-ID table and
     rebuild every ``pairs/*.csv`` (validates the gene-collection step independently of discovery).
-  * ``--discover`` -- full two-step: rediscover mediator terms by GO BP name matching, then
+  * ``--discover``, full two-step: rediscover mediator terms by GO BP name matching, then
     build their gene lists.
 
-The 01-02 collection knobs (``--no-propagate`` / ``--relations`` / ``--evidence-exclude``) are
-exposed as flags so 01-04 can sweep them for the faithfulness proof. Output mirrors the shipped
+The collection knobs (``--no-propagate`` / ``--relations`` / ``--evidence-exclude``) are
+exposed as flags so the config sweep can vary them for the faithfulness proof. Output mirrors the shipped
 layout: ``<out>/go_ids_dataframe.csv`` + ``<out>/pairs/{production,response}_<slug>.csv``.
 """
 
@@ -42,7 +42,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--out", required=True, metavar="DIR", help="output directory")
     p.add_argument("--data-path", metavar="DIR", help="GO data dir (else $TESSERA_GO_DATA)")
-    # 01-02 collection knobs (defaults = the faithful curation settings).
+    # collection knobs (defaults = the faithful curation settings).
     p.add_argument("--no-propagate", action="store_true", help="do not traverse to descendants")
     p.add_argument(
         "--relations",
@@ -52,7 +52,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--evidence-exclude",
         default="none",
-        help="GAF evidence codes to drop (comma list; locked default: none -- keep all incl. IEA)",
+        help="GAF evidence codes to drop (comma list; locked default: none, keep all incl. IEA)",
     )
     p.add_argument(
         "--keep-incomplete",

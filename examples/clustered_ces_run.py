@@ -1,9 +1,9 @@
 """Spatially-valid (cluster-robust) CES on a pre-trained SpatialProp model.
 
 Scores every interaction with the naive (cell-as-unit) interval AND the cluster-robust interval
-that treats the tissue REGION as the independent spatial unit — the pseudoreplication fix. Reports
+that treats the tissue REGION as the independent spatial unit, the pseudoreplication fix. Reports
 how many interactions are naive-significant vs cluster-significant (the inflation). Reuses
-``score_only`` setup; run inside the spatialprop image.
+``score_only`` setup; run with the SpatialProp environment installed.
 """
 
 from __future__ import annotations

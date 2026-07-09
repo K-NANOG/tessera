@@ -5,8 +5,8 @@ coverages) ARE the construct-characterization claim, so they must be exact aggre
 per-term source of truth, not merely plausible. These tests:
 
 * lock the aggregate↔per-term identities with Hypothesis over synthetic ``TermLRConcordance``
-  lists (the report is a pure dataclass — no ``liana`` needed);
-* exercise BOTH formatter branches — including the reverse-dominates branch that real data
+  lists (the report is a pure dataclass, no ``liana`` needed);
+* exercise BOTH formatter branches, including the reverse-dominates branch that real data
   never triggers (real fwd/rev ≈ 1.05), so the example-based suite leaves it dead;
 * lock the empty-benchmark boundary the VERIFY pass flagged (no ZeroDivisionError);
 * differentially check the audit core against a naive reference over a stub benchmark.
@@ -50,7 +50,7 @@ def _edges(pairs: list[tuple[str, str]]) -> pd.DataFrame:
     return pd.DataFrame(list(pairs), columns=["ligand", "receptor"])
 
 
-# A strategy over per-term records — the report aggregates these and nothing else.
+# A strategy over per-term records, the report aggregates these and nothing else.
 _term = st.builds(
     TermLRConcordance,
     term=st.text(alphabet="abcdefg", min_size=1, max_size=4),
@@ -146,7 +146,7 @@ def test_empty_benchmark_audit_runs_clean():
     ),
 )
 def test_audit_per_term_matches_naive_reference(prod, resp, pairs):
-    """One-term audit equals a hand-rolled set-based count — pins the audit's core arithmetic."""
+    """One-term audit equals a hand-rolled set-based count, pins the audit's core arithmetic."""
     edges = _edges(pairs)
     rep = audit_go_vs_lr(_StubBench({"t": (prod, resp)}), edges)  # type: ignore[arg-type]
     t = rep.per_term[0]
@@ -234,7 +234,7 @@ def test_top_level_concordance_exports_are_wired():
 
 
 def test_both_resources_agree_on_direction_sign(bench_path):
-    """Mouse and human consensus must AGREE on direction sign — the post-VERIFY robustness claim.
+    """Mouse and human consensus must AGREE on direction sign, the post-VERIFY robustness claim.
 
     The duplicate-edge bug made the two disagree spuriously; on the canonical edge set both
     resources show forward weakly dominating. Disagreement would flag a casing/orthology (or
@@ -248,7 +248,7 @@ def test_both_resources_agree_on_direction_sign(bench_path):
     assert set(both) == {"mouseconsensus", "consensus"}
     mouse = both["mouseconsensus"].forward_reverse_ratio
     human = both["consensus"].forward_reverse_ratio
-    # both ≥ 1.0 (forward weakly dominates) — they agree on which direction wins.
+    # both ≥ 1.0 (forward weakly dominates), they agree on which direction wins.
     assert mouse >= 1.0 and human >= 1.0
 
 

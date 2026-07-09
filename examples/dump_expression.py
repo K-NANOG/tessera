@@ -2,7 +2,7 @@
 
 The model-free linear / co-expression baselines (the Ahlmann-Eltze-style honest baseline for CES)
 need only the expression matrix the model scored, not the model. This saves it once so the baseline
-CES can be computed locally without the GPU image.
+CES can be computed locally without a GPU environment.
 """
 
 from __future__ import annotations

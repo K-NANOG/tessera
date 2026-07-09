@@ -1,10 +1,10 @@
-"""Cytokine-specificity decoder — the model-level validation (designed to beat the GO-set failure).
+"""Cytokine-specificity decoder, the model-level validation (designed to beat the GO-set failure).
 
 Given the model's predicted response programs (one per cytokine interaction: a per-gene predicted
 change over the panel) and the independent experimental signatures (Immune Dictionary, conserved
 core), score each program against EVERY cytokine's signature and ask whether it best-matches the
 CORRECT cytokine. Diagonal dominance of the resulting confusion matrix = the model encodes
-cytokine-*specific* causal biology, not a generic response — the property the raw-overlap version
+cytokine-*specific* causal biology, not a generic response, the property the raw-overlap version
 could not show.
 
 Scoring is rank-based (AUROC of signature membership within the program's ranked predicted change),

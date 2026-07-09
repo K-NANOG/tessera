@@ -1,15 +1,15 @@
 """GO-grounded gene-set curation.
 
 The reusable primitive at the heart of benchmark regeneration: given a GO ID, return the set
-of mouse genes annotated to it -- by relation-typed DAG traversal, not term-name matching.
+of mouse genes annotated to it, by relation-typed DAG traversal, not term-name matching.
 Every benchmark pair is a union of :func:`genes_for_term` over a row's GO IDs.
 
 Configurable on:
-  * ``propagate``        -- include relation-typed descendants (default True)
-  * ``relations``        -- which relation types to traverse (default is_a only)
-  * ``evidence_exclude`` -- GAF evidence codes to drop (default: none -- keep all)
+  * ``propagate``, include relation-typed descendants (default True)
+  * ``relations``, which relation types to traverse (default is_a only)
+  * ``evidence_exclude``, GAF evidence codes to drop (default: none, keep all)
 
-Defaults are the **empirically-locked faithful config** (01-04): is_a-only propagation with all
+Defaults are the **empirically-locked faithful config**: is_a-only propagation with all
 GAF evidence codes kept (IEA included). This reproduces the shipped 133 pairs at mean Jaccard
 0.976 with zero completeness drop-outs. See ``curate/README.md`` for the full sweep + residuals.
 """
@@ -21,8 +21,8 @@ import os
 from .annotations import load_annotations, symbols_for
 from .godag import DEFAULT_RELATIONS, descendants, load_godag, resolve_go_data
 
-#: Evidence codes excluded by default: none. 01-04 showed the shipped benchmark kept IEA
-#: ("inferred from electronic annotation") -- excluding it drops ~4 pairs to the completeness
+#: Evidence codes excluded by default: none. The config sweep showed the shipped benchmark kept IEA
+#: ("inferred from electronic annotation"), excluding it drops ~4 pairs to the completeness
 #: rule and lowers concordance. Pass ``evidence_exclude={"IEA"}`` to restore the stricter policy.
 DEFAULT_EVIDENCE_EXCLUDE = frozenset()
 

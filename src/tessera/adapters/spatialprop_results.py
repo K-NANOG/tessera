@@ -1,11 +1,11 @@
 """Route A: score SpatialProp's own ``run_go_causal_eval`` output with tessera.
 
 ``run_go_causal_eval.py`` writes, per interaction, a ``{savename}_results.csv`` with columns
-``Prop`` / ``Normalized Forward`` / ``Normalized Reverse`` / ``Celltype`` — the raw per-(cell×level)
+``Prop`` / ``Normalized Forward`` / ``Normalized Reverse`` / ``Celltype``, the raw per-(cell×level)
 normalized responses, *before* any CES contrast (the paper computes the contrast downstream and
 ships none of it as reusable code). This module reads those CSVs and runs them through
 ``ces_from_arrays`` + the harness calibration, so tessera's scorer is validated directly against
-the model author's *own* saved outputs — independent of our live adapter (Route B).
+the model author's *own* saved outputs, independent of our live adapter (Route B).
 """
 
 from __future__ import annotations
@@ -74,7 +74,7 @@ def score_results_dir(
     Returns the same one-row-per-interaction frame as the live benchmark.
 
     With ``by_celltype=True`` the score is resolved by the center cell's ``Celltype`` column
-    (Route A's receiver-celltype axis) — one row per (term, celltype), cell types below
+    (Route A's receiver-celltype axis), one row per (term, celltype), cell types below
     ``min_cells`` flagged under-powered, BH-FDR computed across all (term, celltype) cells. The
     default pooled path is unchanged.
     """

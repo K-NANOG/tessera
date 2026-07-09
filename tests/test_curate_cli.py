@@ -1,9 +1,9 @@
 """End-to-end tests for the ``tessera-curate`` CLI (``curate.__main__``).
 
 The CLI is the user-facing regeneration entry point and was previously untested. These exercise
-it by calling ``main(argv)`` in-process (no subprocess needed -- it returns an int and writes
+it by calling ``main(argv)`` in-process (no subprocess needed, it returns an int and writes
 files), covering: both source modes (``--from-table`` / ``--discover``), the collection-knob
-flags that 01-04 sweeps over, the completeness filter, output layout, and argparse validation
+flags that the config sweep varies, the completeness filter, output layout, and argparse validation
 of the mutually-exclusive required source group. Pure helpers (``_parse_set``,
 ``_write_go_id_table``) are unit-tested without GO data.
 """
@@ -27,7 +27,7 @@ from tessera.curate.__main__ import _build_parser, _parse_set, _write_go_id_tabl
         (None, frozenset()),
         ("is_a", frozenset({"is_a"})),
         ("is_a, part_of", frozenset({"is_a", "part_of"})),
-        ("is_a,part_of , regulates", frozenset({"is_a", "part_of", "regulates"})),
+        ("is_a,part_of, regulates", frozenset({"is_a", "part_of", "regulates"})),
         ("IEA", frozenset({"IEA"})),
     ],
 )

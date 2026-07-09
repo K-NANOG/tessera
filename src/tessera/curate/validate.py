@@ -2,8 +2,8 @@
 
 The shipped 133 production/response gene-set pairs are the ground truth. This module measures
 how well a regenerated :class:`~tessera.curate.build.PairTable` reproduces them
-(:func:`concordance`) and sweeps the open gene-collection choices -- descendant propagation,
-relation set, evidence-code policy -- to pick the configuration that reproduces them best
+(:func:`concordance`) and sweeps the open gene-collection choices, descendant propagation,
+relation set, evidence-code policy, to pick the configuration that reproduces them best
 (:func:`sweep_configs`).
 
 The comparison is held on the *gene-collection* step alone: it consumes the shipped
@@ -11,7 +11,7 @@ The comparison is held on the *gene-collection* step alone: it consumes the ship
 result. We compare GO-ID -> genes, not name -> GO-ID.
 
 Honesty over a forced match: we report per-term Jaccard, exact-match, precision and recall, plus
-the worst-discordance terms and the mediators that drop out entirely -- not just a single
+the worst-discordance terms and the mediators that drop out entirely, not just a single
 headline number (Sun's anti-overclaiming aesthetic).
 """
 
@@ -73,7 +73,7 @@ class CurateConfig:
 def iter_configs() -> list[CurateConfig]:
     """Enumerate the sweep configs, de-duping the propagate=False x relations redundancy.
 
-    With ``propagate=False`` no traversal happens, so the relation set is irrelevant -- those
+    With ``propagate=False`` no traversal happens, so the relation set is irrelevant, those
     collapse to one config per evidence policy. Yields 8 configs: 2 (no-propagate) + 6 (3
     relation sets x 2 evidence policies).
     """

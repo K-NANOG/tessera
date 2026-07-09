@@ -1,9 +1,9 @@
 """Model-predicted response programs for the cytokine-specificity decoder (Step 1).
 
 For each mappable cytokine interaction, perturb its sender (production) gene set in the
-microenvironment and record SpatialProp's predicted per-gene change in the center cell — the
+microenvironment and record SpatialProp's predicted per-gene change in the center cell, the
 model's predicted response program over the 300-gene panel. Saves a (term x gene) matrix. Reuses
-``score_only`` setup; run inside the spatialprop image (base config, no GPU needed).
+``score_only`` setup; run with the SpatialProp environment installed (base config, no GPU needed).
 """
 
 from __future__ import annotations

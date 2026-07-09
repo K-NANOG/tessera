@@ -7,13 +7,13 @@ terms."* For a mediator ``X``, the **sender** (production) side collects GO BP t
 collects terms for the *response, signaling, activity, and receptor binding* of ``X``. A
 mediator is kept iff it has at least one GO BP term on each side.
 
-String matching is the *correct* tool **here** -- this is term discovery over human-written GO
+String matching is the *correct* tool **here**, this is term discovery over human-written GO
 names. It is the downstream gene-collection step (:mod:`tessera.curate` ``genes_for_term``)
 that must avoid name matching and instead traverse the relation-typed DAG.
 
 The output mirrors the shipped ``go_ids_dataframe.csv``: a frame indexed by mediator name with
 list-valued ``Production`` / ``Response`` columns of GO IDs. Recall will not be identical to
-the shipped table -- the authors hand-tuned the mediator list -- and 01-04 quantifies the
+the shipped table, the authors hand-tuned the mediator list, and the config sweep quantifies the
 overlap. What this module guarantees is a principled, documented, reproducible matcher.
 """
 

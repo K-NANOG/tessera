@@ -2,14 +2,14 @@
 
 The question CausalInteractionBench never asks: *is the significance of a CES honest when cells
 in a tissue are spatially autocorrelated?* The public pipeline pools every cell across every
-animal into one Spearman pair -- the textbook pseudoreplication failure (Squair et al. 2021). This
+animal into one Spearman pair, the textbook pseudoreplication failure (Squair et al. 2021). This
 script measures, by simulation, what that costs and whether the fixes work, on three methods that
 all consume the **real shipped tessera functions** through one identical decision rule
 (one-sided 95% lower confidence bound > 0  <=>  one-sided alpha = 0.05):
 
-  1. naive       -- cell-as-unit Zou-2007 interval        (calibration.zou2007_difference_ci)
-  2. pseudobulk  -- cluster as the unit, between-cluster t (calibration.cluster_ces_inference)
-  3. mixed       -- per-cell CES, cluster random intercept (calibration.mixed_ces_inference)
+  1. naive, cell-as-unit Zou-2007 interval        (calibration.zou2007_difference_ci)
+  2. pseudobulk, cluster as the unit, between-cluster t (calibration.cluster_ces_inference)
+  3. mixed, per-cell CES, cluster random intercept (calibration.mixed_ces_inference)
 
 Two regimes:
   * NULL   (mu = 0): no true causal asymmetry, but cells within a cluster share a slope offset.
@@ -17,8 +17,8 @@ Two regimes:
   * SIGNAL (mu > 0): a real forward asymmetry present in every cluster -> measure POWER.
 
 Two cluster layouts, each with G=4 (the real aging-coronal data has 4 brain regions / 4 mice):
-  * balanced    -- equal cells per cluster
-  * unbalanced  -- sizes ~ the real regions (CTX/STR/VEN/CC-ACO), where pseudobulk's equal-weight
+  * balanced, equal cells per cluster
+  * unbalanced, sizes ~ the real regions (CTX/STR/VEN/CC-ACO), where pseudobulk's equal-weight
                    assumption is wrong and the mixed model's size-weighting should help.
 
 Pure-Python + numpy + statsmodels; no GPU, no real data. Run:

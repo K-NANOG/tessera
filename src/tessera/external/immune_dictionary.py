@@ -107,7 +107,7 @@ def validate_interactions(
     conserved-signature size), ``overlap``, ``fold_enrichment``, ``pvalue`` (one-sided
     hypergeometric), ``qvalue`` (BH across testable interactions), and ``validated`` (q < 0.05).
     Untestable interactions (no cytokine mapping, or an empty signature) get NaN p/q and
-    ``validated = False`` — *untestable, not refuted*.
+    ``validated = False``, *untestable, not refuted*.
     """
     mapping = mapping if mapping is not None else INTERACTION_TO_CYTOKINE
     term_list = terms if terms is not None else list(bench.terms)

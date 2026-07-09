@@ -3,7 +3,7 @@
 `discover_terms` reproduces Sun's "string matching search across all GO BP terms": it must
 produce a go_ids_dataframe-shaped table and recover high-confidence mediators (cytokine,
 cholesterol) with non-empty production/response GO-ID lists. Recall vs the shipped 234-row
-table is intentionally imperfect (hand-tuning) and is quantified in 01-04 -- so these tests
+table is intentionally imperfect (hand-tuning) and is quantified by the config sweep, so these tests
 assert *structure* and *high-confidence membership*, not exact reproduction.
 """
 

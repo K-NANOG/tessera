@@ -3,7 +3,7 @@
 The concordance numbers ARE the faithfulness claim ("mean Jaccard 0.976"), so the metric must
 be mathematically sound, not just plausible on a couple of examples. These tests pin its
 algebraic contracts with Hypothesis (driven through the *public* ``concordance`` API on
-synthetic gene sets -- behavior, not internals) and lock the empty-set boundaries of the metric
+synthetic gene sets, behavior, not internals) and lock the empty-set boundaries of the metric
 helpers directly. Two pure curation helpers (``term_slug`` injectivity, ``_cell_to_ids``
 coercion) get their edge cases here too.
 """
@@ -75,7 +75,7 @@ def test_exact_match_iff_jaccard_one(rp, rr, sp, sr):
 
 @given(shipped=genes.filter(bool), extra=genes)
 def test_superset_regeneration_has_full_recall(shipped, extra):
-    # The 01-04 residual pattern: when regen ⊇ a non-empty shipped set, recall is 1.0 (we lose
+    # The residual pattern: when regen ⊇ a non-empty shipped set, recall is 1.0 (we lose
     # nothing); precision may dip from the extras. This is the honesty claim made in the README.
     # (Empty shipped is excluded: recall over an empty truth is the separate boundary contract
     # locked in test_precision_recall_empty_boundaries.)
@@ -118,7 +118,7 @@ def test_precision_recall_empty_boundaries():
 
 
 def test_slug_is_injective_over_shipped_mediators(bench_path):
-    # VERIFY I9: slugs must not collide, else two mediators overwrite each other's pair files.
+    # Invariant: slugs must not collide, else two mediators overwrite each other's pair files.
     names = pd.read_csv(f"{bench_path}/go_ids_dataframe.csv", index_col=0).index
     slugs = [term_slug(n) for n in names]
     assert len(set(slugs)) == len(slugs), "term_slug collision across shipped mediator names"
@@ -161,7 +161,7 @@ def test_term_slug_cases(name, expected):
         (["GO:1", "GO:2"], ["GO:1", "GO:2"]),
         (("GO:1", "GO:2"), ["GO:1", "GO:2"]),
         ("GO:1, GO:2", ["GO:1", "GO:2"]),
-        ("GO:1,GO:2 , GO:3", ["GO:1", "GO:2", "GO:3"]),
+        ("GO:1,GO:2, GO:3", ["GO:1", "GO:2", "GO:3"]),
         (float("nan"), []),
         (None, []),
         ("", []),

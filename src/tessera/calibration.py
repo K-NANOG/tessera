@@ -10,7 +10,7 @@ null is invalid (gene sets are internally correlated). This module supplies:
 - ``zou2007_difference_ci``          CI for the difference of two overlapping dependent
                                      correlations [Zou 2007], on Fisher-z Spearman rhos.
 - ``studentized_permutation_pvalue`` jackknife-studentized permutation test [cf. Yu & Hutson
-                                     2024] -- near-nominal Type-I at small N.
+                                     2024], near-nominal Type-I at small N.
 - ``permutation_pvalue_ces``         permutation test for CES itself (permute the level labels).
 - ``camera_vif`` / ``rotation_null_ces``  inter-correlation-aware nulls [Wu & Smyth 2012;
                                      Langsrud 2005], *not* random-gene resampling.
@@ -235,7 +235,7 @@ def camera_vif(mean_inter_gene_corr: float, set_size: int) -> float:
     """CAMERA variance inflation factor ``1 + (m - 1) * rho_bar`` [Wu & Smyth 2012].
 
     Quantifies how much the within-set inter-gene correlation inflates the variance of a
-    set-level statistic relative to the independence assumption -- the reason a random-gene-set
+    set-level statistic relative to the independence assumption, the reason a random-gene-set
     resampling null is anticonservative.
     """
     if set_size < 1:
@@ -269,7 +269,7 @@ def rotation_null_ces(
 
     Rotating the centered (forward, reverse) response columns by a shared random orthonormal
     matrix preserves their covariance (so corr(forward, reverse) is retained) while randomizing
-    the relationship to the fixed level vector -- a correlation-aware null, in contrast to a
+    the relationship to the fixed level vector, a correlation-aware null, in contrast to a
     random-gene-set resampling null which destroys that structure and is anticonservative.
 
     Note: with real expression you would rotate the gene x cell residual matrix to preserve the
@@ -349,7 +349,7 @@ def cluster_ces_inference(
     """Spatially-valid CES inference: treat the *cluster* (e.g. animal/region) as the unit.
 
     Cells in a tissue are spatially autocorrelated, so the naive interval (which counts each of
-    the thousands of cells as an independent draw) is far too tight -- the pseudoreplication
+    the thousands of cells as an independent draw) is far too tight, the pseudoreplication
     failure [Squair et al. 2021]. The fix is to compute CES *within* each cluster, then take the
     standard error from the **between-cluster** spread: thousands of correlated cells collapse to
     a handful of genuinely independent biological replicates. With G clusters the interval is a
@@ -449,7 +449,7 @@ def mixed_ces_inference(
     """Mixed-effects (NEBULA-class) CES inference: per-cell CES with a cluster random intercept.
 
     The pseudobulk t-interval (:func:`cluster_ces_inference`) collapses each cluster to a single
-    CES and treats the G cluster means as equally-precise i.i.d. draws on G-1 df -- correct, but
+    CES and treats the G cluster means as equally-precise i.i.d. draws on G-1 df, correct, but
     it discards within-cluster information and leans on a Normal assumption that is shaky at G=4,
     and it down-weights nothing for clusters estimated from very few cells. This estimator instead
     keeps the *cell* as the modelled unit and absorbs the spatial/biological correlation into a
@@ -504,7 +504,7 @@ def mixed_ces_inference(
 
     if not np.isfinite(est) or not np.isfinite(se) or se <= 0:
         # The mixed fit failed or its fixed-effect SE degenerated (random-effect variance at the
-        # boundary -- clusters agree almost exactly). Fall back to the between-cluster (pseudobulk)
+        # boundary, clusters agree almost exactly). Fall back to the between-cluster (pseudobulk)
         # SE so the interval stays honest rather than NaN: aggregate per-cell CES to cluster means
         # and take their spread. The conservative reduction of the mixed model when re_var -> 0.
         means = np.array([ces_vals[clu == g].mean() for g in _stable_unique(clu)], dtype=float)

@@ -15,7 +15,7 @@ from tessera.curate.build import build_pairs, write_pairs
 
 
 def test_locked_defaults_are_the_winning_config():
-    # The default config is the empirically-locked winner from the 01-04 sweep.
+    # The default config is the empirically-locked winner from the config sweep.
     assert DEFAULT_RELATIONS == frozenset({"is_a"})
     assert DEFAULT_EVIDENCE_EXCLUDE == frozenset()  # IEA kept
 
