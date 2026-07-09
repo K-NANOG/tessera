@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/tessera-pipeline-demo.gif" alt="The tessera CES pipeline running on one interaction: the perturbation sweep climbs, the forward and reverse responses draw, the score lands, and the naive interval collapses to the spatially-valid one." width="820">
+</p>
+
 # tessera
 
 ![license](https://img.shields.io/badge/license-MIT-blue.svg)
