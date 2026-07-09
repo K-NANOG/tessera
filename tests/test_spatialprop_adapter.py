@@ -28,7 +28,7 @@ from tessera.adapters.spatialprop import SpatialPropAdapter, make_random_model  
 from tessera.ces import run_term, run_term_celltype  # noqa: E402
 from tessera.perturb import perturbation_grid  # noqa: E402
 
-# Dry-run subset shipped with the SpatialAgingClock repo (sibling of tessera under sun_lab).
+# Dry-run subset shipped with the public SpatialAgingClock repo; override via TESSERA_SMOKE_ADATA.
 _DEFAULT_ADATA = os.environ.get(
     "TESSERA_SMOKE_ADATA", "../SpatialAgingClock/data/small_data.h5ad"
 )
