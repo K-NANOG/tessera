@@ -1,7 +1,7 @@
 """Tests for receiver-cell-type-resolved CES (``celltype_ces`` + Route-A ``by_celltype``).
 
 All torch-free: they exercise the pure aggregation over already-flattened rows, which is the
-whole point of Phase 4, no model re-run, no GPU.
+whole point of the cell-type-resolved path, no model re-run, no GPU.
 """
 
 from __future__ import annotations

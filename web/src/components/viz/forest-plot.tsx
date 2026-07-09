@@ -67,14 +67,14 @@ export function ForestPlot({ rows }: { rows: ClusterRow[] }) {
               </span>
               <div className="relative h-6">
                 <div className="absolute top-0 bottom-0 w-px bg-border" style={{ left: `${zero}%` }} />
-                {/* naive interval — thin, upper track */}
+                {/* naive interval, thin, upper track */}
                 <div
                   className="absolute top-[5px] h-px bg-muted-foreground/70"
                   style={{ left: `${nlo}%`, width: `${Math.max(0.5, nhi - nlo)}%` }}
                   title={`naive [${r.lo?.toFixed(2)}, ${r.hi?.toFixed(2)}]`}
                 />
                 <div className="absolute top-[3.5px] size-1 -translate-x-1/2 rounded-full bg-muted-foreground" style={{ left: `${pct(r.ces ?? 0, LO, HI)}%` }} />
-                {/* cluster interval — bold, lower track */}
+                {/* cluster interval, bold, lower track */}
                 <div
                   className={cn("cb-grow-x absolute bottom-[5px] h-[2px]", surv ? "bg-[var(--accent-axle)]" : "bg-muted-foreground/40")}
                   style={{ left: `${clo}%`, width: `${Math.max(0.5, chi - clo)}%`, animationDelay: `${Math.min(i * 24, 500)}ms` }}

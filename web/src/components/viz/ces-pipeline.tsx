@@ -241,11 +241,11 @@ export function CesPipeline() {
             </div>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="text-5xl font-bold tabular-nums tracking-tight text-[var(--accent-axle)]">
-                {real?.ces != null ? `${real.ces >= 0 ? "+" : ""}${(real.ces * cesProg).toFixed(2)}` : "—"}
+                {real?.ces != null ? `${real.ces >= 0 ? "+" : ""}${(real.ces * cesProg).toFixed(2)}` : "-"}
               </span>
             </div>
             <div className="mt-2 font-mono text-[11px] tabular-nums text-muted-foreground">
-              ρ_fwd {real?.rf?.toFixed(2) ?? "—"} − ρ_rev {real?.rr?.toFixed(2) ?? "—"}
+              ρ_fwd {real?.rf?.toFixed(2) ?? "-"} − ρ_rev {real?.rr?.toFixed(2) ?? "-"}
             </div>
           </div>
 
@@ -258,7 +258,7 @@ export function CesPipeline() {
               <div className="mt-3">
                 <div className="relative h-8">
                   <div className="absolute top-0 bottom-0 w-px bg-border" style={{ left: `${izero}%` }} />
-                  {/* naive — thin, present from the start of C */}
+                  {/* naive, thin, present from the start of C */}
                   <div
                     className="absolute top-1 h-[2px] bg-muted-foreground/70"
                     style={{ left: `${pct(clust.lo ?? 0, ILO, IHI)}%`, width: `${Math.max(0.5, pct(clust.hi ?? 0, ILO, IHI) - pct(clust.lo ?? 0, ILO, IHI))}%` }}
@@ -266,7 +266,7 @@ export function CesPipeline() {
                   <span className="absolute top-[-9px] font-mono text-[9px] text-muted-foreground" style={{ left: `${pct(clust.lo ?? 0, ILO, IHI)}%` }}>
                     naive
                   </span>
-                  {/* cluster — widens in as phaseC advances */}
+                  {/* cluster, widens in as phaseC advances */}
                   {(() => {
                     const clo = pct(clust.clo ?? 0, ILO, IHI);
                     const chi = pct(clust.chi ?? 0, ILO, IHI);

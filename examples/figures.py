@@ -284,36 +284,6 @@ def fig_response_similarity(curves: pd.DataFrame, out: str) -> None:
     plt.close(cg.fig)
 
 
-def fig_celltype_localization(ctces: pd.DataFrame, out: str) -> None:
-    """Cell-type-specific causal localization: the (interaction x receiver celltype) CES with the
-    global celltype gradient and per-interaction means removed, so each cell shows the
-    *interaction-specific* enrichment beyond any main effect. Tests the SpatialProp paper's
-    "consistent across cell types" claim."""
-    d = ctces.dropna(subset=["ces"]).copy()
-    M = d.pivot_table(index="term", columns="celltype", values="ces", aggfunc="mean")
-    M = M[M.notna().sum(1) >= 3]
-    grand = float(np.nanmean(M.values))
-    resid = M.sub(M.mean(axis=1), axis=0).sub(M.mean(axis=0), axis=1) + grand
-    var_main = 1 - np.nanvar(resid.values) / np.nanvar(M.values - grand)
-    cg = sns.clustermap(
-        resid.fillna(0.0), cmap=CES_CMAP, center=0, vmin=-0.5, vmax=0.5,
-        figsize=(7.8, 9.2), linewidths=0.15, linecolor="white",
-        dendrogram_ratio=(0.10, 0.05), cbar_pos=(0.02, 0.86, 0.03, 0.10),
-        cbar_kws={"label": "deconfounded CES"},
-        yticklabels=[t.replace("_", " ")[:24] for t in resid.index], xticklabels=True,
-    )
-    cg.ax_heatmap.set_xlabel("receiver cell type")
-    cg.ax_heatmap.set_ylabel("")
-    cg.ax_heatmap.tick_params(axis="y", labelsize=5.5)
-    cg.ax_heatmap.tick_params(axis="x", labelsize=6.5)
-    cg.fig.suptitle(f"Cell-type-specific causal localization (deconfounded; "
-                    f"{1 - var_main:.0%} interaction-specific)", y=1.0, fontsize=10,
-                    fontweight="bold")
-    cg.savefig(os.path.join(out, "fig6_celltype_localization.png"))
-    cg.savefig(os.path.join(out, "fig6_celltype_localization.pdf"))
-    plt.close(cg.fig)
-
-
 def fig_clustered(clustered: pd.DataFrame, out: str, top: int = 20) -> None:
     """Spatially-valid inference: naive (cell-as-unit) CES interval vs the cluster-robust interval
     that treats the tissue region as the independent unit. A forest plot of the top interactions,
@@ -354,68 +324,6 @@ def fig_clustered(clustered: pd.DataFrame, out: str, top: int = 20) -> None:
     _save(fig, out, "fig7_clustered_inference")
 
 
-def fig_experimental_validation(
-    clustered: pd.DataFrame, validation: pd.DataFrame, out: str
-) -> None:
-    """Two independent views per interaction: the model's spatially-valid CES (x) and how well the
-    GO receiver SET overlaps an experimental cytokine signature (y, Immune Dictionary). NOTE: the
-    y-axis is a property of the benchmark's gene-set definition, NOT of the model's prediction;
-    GO and the experimental signature both encode 'response to X', so the overlap is partly
-    expected by construction (see FINDING-experimental-validation.md, failed-review caveats).
-    Descriptive map only; do not read the high-y / low-x corner as 'the model misses biology'."""
-    m = clustered.merge(validation, on="term", how="left")
-    if "cluster_ces" not in m or "fold_enrichment" not in m:
-        return
-    m = m[m["n_cells"] > 0] if "n_cells" in m else m
-    x = m["cluster_ces"].to_numpy(dtype=float)
-    fold = m["fold_enrichment"].to_numpy(dtype=float)
-    model_sig = ((m.get("cluster_qvalue", 1.0) < 0.05)
-                 & (m.get("cluster_ci_low", -1.0) > 0)).to_numpy()
-    exp_val = m.get("validated", False).fillna(False).to_numpy().astype(bool)
-    testable = np.isfinite(fold)
-    y = np.where(testable & (fold > 0), np.log2(np.clip(fold, 1e-3, None)), np.nan)
-
-    fig, ax = plt.subplots(figsize=(7.4, 6.0))
-    tiers = [
-        ("CES-significant & GO-set exp.-supported", model_sig & exp_val, "#b2182b", "o", 60),
-        ("GO-set exp.-supported, low CES", ~model_sig & exp_val, "#2166ac", "s", 46),
-        ("CES-significant, GO-set unsupported", model_sig & ~exp_val & testable,
-         "#f4a582", "o", 40),
-        ("neither", ~model_sig & ~exp_val & testable, "0.7", "o", 26),
-    ]
-    for label, mask, color, marker, size in tiers:
-        if mask.any():
-            ax.scatter(x[mask], y[mask], s=size, c=color, marker=marker, lw=0.4,
-                       edgecolors="white", label=label, zorder=3)
-    # untestable interactions: a rug along the bottom so they are visible but not over-claimed
-    unt = ~testable
-    if unt.any():
-        ax.scatter(x[unt], np.full(unt.sum(), ax.get_ylim()[0] if False else np.nan), s=0)
-        ymin = np.nanmin(y) - 0.6 if np.isfinite(y).any() else -1.0
-        ax.scatter(x[unt], np.full(unt.sum(), ymin), s=18, c="0.85", marker="|",
-                   label="untestable (no signature)", zorder=2)
-    ax.axhline(np.log2(1.0), color="0.6", lw=0.8, ls="--")
-    ax.axvline(0, color="0.6", lw=0.8)
-    ax.text(ax.get_xlim()[1], 0.02, " no enrichment", fontsize=6.5, va="bottom", color="0.4")
-    # label the load-bearing interactions
-    labels = {"interleukin_1": "IL-1", "interferon_alpha": "IFN-α", "interferon_beta": "IFN-β",
-              "type_ii_interferon": "IFN-γ", "tumor_necrosis_factor": "TNF",
-              "interleukin_4": "IL-4", "granulocyte_macrophage_colony_stimulating_factor": "GM-CSF",
-              "transforming_growth_factor_beta": "TGF-β"}
-    for i, t in enumerate(m["term"].to_numpy()):
-        if t in labels and np.isfinite(y[i]):
-            ax.annotate(labels[t], (x[i], y[i]), fontsize=7, ha="left", va="bottom",
-                        xytext=(3, 3), textcoords="offset points")
-    ax.set_xlabel("model: spatially-valid CES (region-clustered)")
-    ax.set_ylabel("benchmark GO set: log₂ experimental overlap (Immune Dictionary)")
-    ax.set_title("Two views per interaction: model causal score × GO-set experimental overlap\n"
-                 "(y is a benchmark gene-set property, partly tautological; not model accuracy)",
-                 fontsize=9)
-    ax.legend(loc="upper left", fontsize=6.2, framealpha=0.9)
-    fig.tight_layout()
-    _save(fig, out, "fig8_experimental_validation")
-
-
 def fig_similarity(terms, X, out: str) -> None:
     """Hierarchically clustered interaction-vs-interaction gene-membership correlation."""
     corr = np.corrcoef(X)
@@ -438,13 +346,8 @@ def main() -> None:
     ap.add_argument("--results-base", default=None, help="optional 2nd run for reproducibility")
     ap.add_argument("--curves", default=None,
                     help="optional response_curves.csv → behaviour-space figures (fig4, fig5)")
-    ap.add_argument("--celltype-ces", default=None,
-                    help="optional celltype_ces.csv → deconfounded localization figure (fig6)")
     ap.add_argument("--clustered-ces", default=None,
                     help="optional clustered_ces.csv → naive-vs-cluster-robust forest plot (fig7)")
-    ap.add_argument("--validation", default=None,
-                    help="optional immune_dictionary_validation.csv → model×experiment map (fig8); "
-                         "needs --clustered-ces for the model axis")
     ap.add_argument("--data", default=os.environ.get("TESSERA_DATA"),
                     help="CausalInteractionBench dir (else $TESSERA_DATA)")
     ap.add_argument("--out", default="results/figures")
@@ -477,19 +380,9 @@ def main() -> None:
         fig_response_similarity(curves, args.out)
         wrote += ", fig4_response_profiles, fig5_response_similarity"
 
-    if args.celltype_ces and os.path.exists(args.celltype_ces):
-        fig_celltype_localization(pd.read_csv(args.celltype_ces), args.out)
-        wrote += ", fig6_celltype_localization"
-
     if args.clustered_ces and os.path.exists(args.clustered_ces):
         fig_clustered(pd.read_csv(args.clustered_ces), args.out)
         wrote += ", fig7_clustered_inference"
-
-    if (args.validation and os.path.exists(args.validation)
-            and args.clustered_ces and os.path.exists(args.clustered_ces)):
-        fig_experimental_validation(
-            pd.read_csv(args.clustered_ces), pd.read_csv(args.validation), args.out)
-        wrote += ", fig8_experimental_validation"
 
     head(f"wrote {wrote} (.png + .pdf) to {args.out}")
 

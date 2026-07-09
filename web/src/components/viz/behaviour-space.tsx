@@ -79,7 +79,7 @@ export function BehaviourSpace() {
             className="fill-foreground font-mono"
             fontSize={11}
           >
-            {prettyTerm(pts[hover].term)} · CES {pts[hover].ces != null ? pts[hover].ces!.toFixed(2) : "—"}
+            {prettyTerm(pts[hover].term)} · CES {pts[hover].ces != null ? pts[hover].ces!.toFixed(2) : "-"}
           </text>
         )}
       </svg>

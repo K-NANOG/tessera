@@ -1,7 +1,5 @@
 // Every number is from the tessera test suite + canonical experiments (verified, not illustrative).
-// Sources: examples/headtohead_calibration.py, examples/clustered_ces_run.py, oracles.py,
-// FINDING-spatially-valid-CES.md, FINDING-headtohead-calibration.md, FINDING-celltype-localization.md,
-// FINDING-experimental-validation.md, FINDING-model-level-validation.md.
+// Sources: examples/headtohead_calibration.py, examples/clustered_ces_run.py, oracles.py.
 
 export const META = {
   name: "tessera",
@@ -13,7 +11,7 @@ export const META = {
   interactions: 133,
 };
 
-// Anchor nav — one page, ten beats.
+// Anchor nav, one page, ten beats.
 export const NAV = [
   { id: "tissue", label: "Tissue" },
   { id: "mechanism", label: "Mechanism" },

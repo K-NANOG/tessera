@@ -140,7 +140,7 @@ export const CELLTYPE_COLORS: Record<string, string> = {
 };
 
 export const REGION_COLORS: Record<string, string> = {
-  CTX: "#2E5EFF", // cortex — axle
+  CTX: "#2E5EFF", // cortex, axle
   STR: "#3a7ca5", // striatum
   "CC/ACO": "#e8a33c", // white matter
   VEN: "#5fa777", // ventricle

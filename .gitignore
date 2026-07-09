@@ -12,7 +12,7 @@ dist/
 build/
 *.egg-info/
 
-# benchmark data + heavyweight artifacts — never committed
+# benchmark data + heavyweight artifacts, never committed
 data/
 results/
 *.h5ad

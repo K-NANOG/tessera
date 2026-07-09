@@ -39,7 +39,7 @@
 :root {
   --radius: 0.25rem;
 
-  /* single tonal axle (xterm 161, #2E5EFF) — never a full-chroma fill */
+  /* single tonal axle (xterm 161, #2E5EFF), never a full-chroma fill */
   --accent-axle: #2E5EFF;
 
   --background: #ffffff;

@@ -3,7 +3,7 @@
 The benchmark grounds each interaction in GO IDs. To recover *all* genes annotated to a term
 we must walk to its more-specific descendants over a chosen set of relation types (is_a +
 part_of by default). This is done explicitly here, NOT via goatools `propagate_counts`,
-which is an enrichment-counting facility with different semantics (see PROJECT.md Q3 caveat).
+which is an enrichment-counting facility with different semantics.
 
 GO data (`go-basic.obo`, `mgi.gaf`) is resolved from ``$TESSERA_GO_DATA`` (default
 ``data/go``), mirroring the resolution style of :mod:`tessera.io`.

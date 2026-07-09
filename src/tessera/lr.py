@@ -1,6 +1,6 @@
 """Ligand–receptor biological prior (LIANA+ consensus resource) as a gene-set reference scorer.
 
-Phase 2 ships the **offline prior-knowledge path only**: load a curated LR resource
+This module ships the **offline prior-knowledge path only**: load a curated LR resource
 (``mouseconsensus`` by default, 3,989 OmniPath-consensus mouse pairs, BSD-3, scverse), explode
 multi-subunit complexes to single subunits, upper-case to the benchmark convention, and score a
 production/response gene-set pair for forward/reverse edge support. The scientific point is the
@@ -8,10 +8,10 @@ production/response gene-set pair for forward/reverse edge support. The scientif
 biological **reference**, never declared ground truth.
 
 The LR prior is deliberately **not** a :class:`tessera.ces.PerturbationModel`. That Protocol
-needs cells/expression; Phase 2 has neither. It is a pure scorer over gene sets.
+needs cells/expression; this module has neither. It is a pure scorer over gene sets.
 
 Expression-path APIs are documented (02-RESEARCH.md) and deliberately NOT implemented here, as
-they require an expression matrix that belongs to the gated Stage 1/3:
+they require an expression matrix that belongs to the model-scoring path:
   * consensus ``li.mt.rank_aggregate``, RRA over 5 methods (cellphonedb, connectome, logfc,
     natmi, singlecellsignalr; CellChat is NOT in the default consensus);
   * individual named refs ``li.mt.cellphonedb`` / ``li.mt.cellchat``;

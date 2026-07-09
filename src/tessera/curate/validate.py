@@ -27,7 +27,7 @@ from .build import build_pairs, term_slug
 
 GeneSets = tuple[frozenset[str], frozenset[str]]  # (production, response)
 
-# --- the config sweep space (artifact-plan Q3) ------------------------------------------
+# --- the config sweep space ------------------------------------------------------------
 
 #: Relation sets to traverse downward when ``propagate=True``. "+regulates" pulls all three
 #: regulatory relation types present in go-basic (regulates / negatively_ / positively_).

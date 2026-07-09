@@ -132,7 +132,7 @@ class NeutralOracle(_OracleBase):
 class CelltypeLocalizedOracle(_OracleBase):
     """Causal forward response **only** for cells of one receiver celltype; flat for all others.
 
-    The ground truth for the cell-type-resolved path (Phase 4): when scored by
+    The ground truth for the cell-type-resolved path: when scored by
     :func:`tessera.ces.celltype_ces` / ``run_*_celltype``, the enrichment must localize to
     ``target_celltype`` (CES > 0) and read ~0 for every other cell type, the cell-type analogue
     of the transcript-count-matched neutral control. Exposes :attr:`celltypes`, the per-cell

@@ -3,7 +3,7 @@
 The Causality Enrichment Score (CES = rho_forward - rho_reverse) and everything needed to
 report it honestly: confidence intervals (Zou 2007, dependent overlapping correlations),
 studentized permutation p-values, an inter-gene-correlation-aware null, BH-FDR, baselines,
-and synthetic oracles. Stage 0 runs no model code and downloads no data.
+and synthetic oracles. The core runs no model code and downloads no data.
 """
 
 from tessera.aggregate import (
@@ -53,7 +53,6 @@ from tessera.concordance import (
     audit_go_vs_lr,
     format_lr_concordance,
 )
-from tessera.external import INTERACTION_TO_CYTOKINE, validate_interactions
 from tessera.io import (
     Benchmark,
     list_terms,
@@ -96,7 +95,7 @@ __all__ = [
     "run_benchmark",
     "CESResult",
     "PerturbationModel",
-    # cell-type-resolved CES (Phase 4)
+    # cell-type-resolved CES
     "celltype_ces",
     "run_term_celltype",
     "run_benchmark_by_celltype",
@@ -143,7 +142,4 @@ __all__ = [
     "benchmark_dataframe",
     "celltype_leaderboard",
     "CelltypeLeaderboard",
-    # external experimental validation
-    "validate_interactions",
-    "INTERACTION_TO_CYTOKINE",
 ]

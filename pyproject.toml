@@ -34,14 +34,12 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<9", "hypothesis>=6.100,<7", "ruff>=0.6"]
-# Stage 0.5 — GO-set regeneration (Q3: goatools is the OBO+GAF+relation-typed-DAG tool; obonet = independent cross-check). Both permissive.
+# GO-set regeneration: goatools parses OBO+GAF with a relation-typed DAG; obonet is an independent cross-check. Both permissive.
 curate = ["goatools>=1.4,<2", "obonet>=1.1,<2"]
-# Phase 2 — biological-prior LR baseline. Python liana (scverse, BSD-3); NOT the GPL-3 R saezlab/liana. Ships mouseconsensus offline.
+# Biological-prior LR baseline: Python liana (scverse, BSD-3), not the GPL-3 R saezlab/liana. Ships mouseconsensus offline.
 lr = ["liana>=1.7,<2"]
 # Publication figures (examples/figures.py): UMAP + Leiden + correlation panels in Nature style. All permissive (BSD/MIT).
 viz = ["matplotlib>=3.8", "seaborn>=0.13", "scanpy>=1.10", "umap-learn>=0.5", "leidenalg>=0.10", "igraph>=0.11"]
-# External experimental validation (Immune Dictionary supp parsing). openpyxl = MIT-equivalent.
-external = ["openpyxl>=3.1"]
 
 [project.scripts]
 tessera-curate = "tessera.curate.__main__:main"
