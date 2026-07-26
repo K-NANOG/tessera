@@ -9,7 +9,7 @@ description = "Clean, model-agnostic harness + calibration for CausalInteraction
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "K-NANOG" }]
+authors = [{ name = "Kenan Oggad" }]
 keywords = [
   "spatial-transcriptomics",
   "cell-cell-interaction",
