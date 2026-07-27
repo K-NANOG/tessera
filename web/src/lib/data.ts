@@ -6,7 +6,7 @@ export const META = {
   tagline: "A model-agnostic, calibrated grader for directional cell–cell signaling.",
   blurb:
     "CausalInteractionBench shipped as data. The score that grades a model on it stayed welded inside one analysis repo, and it carried no interval, no honest null, and no correction for testing 133 things at once. tessera is that score rebuilt to stand on its own, for any model, wrapped in the calibration the release left out.",
-  tests: 223,
+  tests: 221,
   deps: 4,
   interactions: 133,
 };

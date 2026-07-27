@@ -6,7 +6,7 @@
 
 ![license](https://img.shields.io/badge/license-MIT-blue.svg)
 ![python](https://img.shields.io/badge/python-3.10%2B-blue.svg)
-![tests](https://img.shields.io/badge/tests-223%20passing-brightgreen.svg)
+![tests](https://img.shields.io/badge/tests-221-blue.svg)
 ![runtime deps](https://img.shields.io/badge/runtime%20deps-4-blue.svg)
 ![lint](https://img.shields.io/badge/lint-ruff-black.svg)
 ![status](https://img.shields.io/badge/status-alpha-orange.svg)
@@ -33,7 +33,7 @@ Real gene sets are co-regulated, so a null built from random genes is too easy t
 
 ## The grader grades itself
 
-Before any real tissue, tessera scores generators whose answer is fixed by construction. A purely causal generator must return a positive CES, its mirror a negative one, and a blind model that ignores the perturbation must return exactly zero. A blind model that still scored above zero would prove the metric rewards noise. The suite also holds metamorphic properties: swapping sender and receiver flips the sign, rescaling every response by an increasing function leaves CES unchanged because the score reads rank, and shuffling the perturbation levels collapses it toward zero. All 223 tests run before the harness is allowed near real data, and several are property-based, drawing the edge cases rather than hand-picking them.
+Before any real tissue, tessera scores generators whose answer is fixed by construction. A purely causal generator must return a positive CES, its mirror a negative one, and a blind model that ignores the perturbation must return exactly zero. A blind model that still scored above zero would prove the metric rewards noise. The suite also holds metamorphic properties: swapping sender and receiver flips the sign, rescaling every response by an increasing function leaves CES unchanged because the score reads rank, and shuffling the perturbation levels collapses it toward zero. All 221 tests run before the harness is allowed near real data, 165 of them needing no data present at all, and several are property-based, drawing the edge cases rather than hand-picking them.
 
 ## Install
 
@@ -76,7 +76,7 @@ A faithful reproduction on the public aging-coronal data lands at a positive-for
 
 ```
 src/tessera/      the package: io, perturb, response, ces, calibration, oracles, baselines, aggregate, adapters, curate
-tests/            223 tests: unit, metamorphic, property-based, oracle-driven
+tests/            221 tests: unit, metamorphic, property-based, oracle-driven
 examples/         usage scripts: figures, clustered CES, cell-type CES, head-to-head calibration
 web/              the Next.js explanation demo
 ```
