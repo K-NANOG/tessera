@@ -11,7 +11,7 @@
 ![lint](https://img.shields.io/badge/lint-ruff-black.svg)
 ![status](https://img.shields.io/badge/status-alpha-orange.svg)
 
-CausalInteractionBench ships 133 curated sender-to-receiver gene-set interactions as data, and it does not ship the code that scores a model on them. tessera is that code. It implements the Causality Enrichment Score for any spatial perturbation model behind one small interface, and it adds the interval, the null, and the multiple-testing correction the raw release never carried. The benchmark and the SpatialProp model it accompanies come from Sun, Buendia et al.
+CausalInteractionBench ships 133 curated sender-to-receiver gene-set interactions as data, and it does not ship the code that scores a model on them. tessera is that code. It implements the Causality Enrichment Score for any spatial perturbation model behind one small interface, and it adds the interval, the null, and the multiple-testing correction the raw release never carried. The benchmark and the SpatialProp model it accompanies come from sun, buendia, brunet and zou [1,2].
 
 ## The metric
 
@@ -21,13 +21,15 @@ Point a model at the benchmark and tessera returns one row per interaction, each
 
 ## Why the calibration matters
 
-A bare CES number hides three statistical traps, and the raw release stepped into all of them.
+A bare CES number hides three statistical traps, and since the benchmark ships as gene-set data the scorer that must handle them does not exist in the release.
 
-Cells packed side by side in tissue share the same local chemistry, so their responses are correlated. Counting each cell as an independent draw is the pseudoreplication error (Squair 2021). In simulation under a true null it drives the false-positive rate to roughly 45%, about nine times nominal. tessera makes the region or the animal the replicate, either through a between-cluster interval (pseudobulk) or a random intercept (a NEBULA-class mixed model), and reports the two as an agreeing cross-check.
+Sun and co-authors already make this argument one layer down in TISSUE [3], since an imputed expression value carried into a downstream test without its uncertainty yields findings that read as significant and are not, so the estimator there is wrapped in a calibration layer before anything is inferred from it; tessera applies the same construction to CES.
 
-`ρ_forward` and `ρ_reverse` share the same perturbation grid, so they are dependent and overlapping, and the textbook interval for their difference is the wrong width. tessera attaches the Zou 2007 MOVER interval, the correct construction for the difference of two overlapping dependent correlations.
+Cells packed side by side in tissue share the same local chemistry, so their responses are correlated. Counting each cell as an independent draw is the pseudoreplication error squair and co-authors named [4]. In simulation under a true null it drives the false-positive rate to roughly 45%, about nine times nominal. tessera makes the region or the animal the replicate, either through a between-cluster interval (pseudobulk) or a random intercept in the manner of NEBULA [5], and reports the two as an agreeing cross-check.
 
-Real gene sets are co-regulated, so a null built from random genes is too easy to beat and inflates significance. tessera replaces it with an inter-gene-correlation-aware null, a CAMERA variance-inflation factor (Wu and Smyth 2012) alongside a rotation null (Langsrud 2005) that scrambles while preserving the correlation structure. Testing 133 interactions at once is then controlled with Benjamini-Hochberg.
+`ρ_forward` and `ρ_reverse` share the same perturbation grid, so they are dependent and overlapping, and the textbook interval for their difference is the wrong width. tessera attaches the MOVER interval of zou [6], the correct construction for the difference of two overlapping dependent correlations.
+
+Real gene sets are co-regulated, so a null built from random genes is too easy to beat and inflates significance. tessera replaces it with an inter-gene-correlation-aware null, a CAMERA variance-inflation factor after wu and smyth [7] alongside a rotation null after langsrud [8] that scrambles while preserving the correlation structure. Testing 133 interactions at once is then controlled with benjamini-hochberg, which the sweep itself warrants since every one of the pre-specified 133 is scored, whereas a handful of hypotheses chosen by hand would not call for the correction.
 
 ## The grader grades itself
 
@@ -60,7 +62,7 @@ The synthetic oracles in `tessera.oracles` let you exercise the whole pipeline w
 
 ## Data
 
-tessera does not vendor the benchmark. Point `TESSERA_DATA` at a local copy of the CausalInteractionBench `pairs/` directory, available at https://github.com/sunericd/CausalInteractionBench. The `curate` extra regenerates the pairs from a pinned Gene Ontology release at Jaccard 0.976 against the shipped set, so the benchmark can move past its 2025 snapshot.
+tessera does not vendor the benchmark. Point `TESSERA_DATA` at a local copy of the CausalInteractionBench `pairs/` directory, available at https://github.com/sunericd/CausalInteractionBench. The `curate` extra regenerates the pairs from a pinned Gene Ontology release at jaccard 0.976 against the shipped set, so the benchmark can move past its 2025 snapshot.
 
 ## The web demo
 
@@ -81,4 +83,22 @@ web/              the Next.js explanation demo
 
 ## License and citation
 
-Released under the MIT License. If you use tessera, please also cite the benchmark and model it grades, CausalInteractionBench and SpatialProp (Sun, Buendia et al.).
+Released under the MIT License. If you use tessera, please also cite the benchmark and model it grades, CausalInteractionBench and SpatialProp [1,2].
+
+## References
+
+[1] sun and buendia, causalinteractionbench, the 133 curated sender-to-receiver gene-set pairs, https://github.com/sunericd/CausalInteractionBench
+
+[2] sun, buendia, brunet and zou, spatialprop, tissue perturbation modeling with spatially resolved single-cell transcriptomics, https://doi.org/10.64898/2025.11.30.691355
+
+[3] sun, ma, navarro negredo, brunet and zou, TISSUE, uncertainty-calibrated prediction of single-cell spatial transcriptomics, https://doi.org/10.1038/s41592-024-02184-y
+
+[4] squair and co-authors, confronting false discoveries in single-cell differential expression, https://doi.org/10.1038/s41467-021-25960-2
+
+[5] he and co-authors, NEBULA, a fast negative binomial mixed model for large-scale multi-subject single-cell data, https://doi.org/10.1038/s42003-021-02146-6
+
+[6] zou, toward using confidence intervals to compare correlations, https://doi.org/10.1037/1082-989X.12.4.399
+
+[7] wu and smyth, CAMERA, a competitive gene set test accounting for inter-gene correlation, https://doi.org/10.1093/nar/gks461
+
+[8] langsrud, rotation tests, https://doi.org/10.1007/s11222-005-4789-5
