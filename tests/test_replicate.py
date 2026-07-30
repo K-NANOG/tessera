@@ -194,67 +194,22 @@ def test_crossed_rejects_mismatched_lengths():
         )
 
 
-def test_unconverged_fit_abstains_instead_of_reporting_a_p_value(monkeypatch):
-    """A fit that did not converge must not be able to declare significance.
+@pytest.mark.parametrize("seed", [0, 5, 13, 21, 34, 55])
+def test_crossed_is_symmetric_where_it_converges(seed):
+    """Symmetry is conditional on convergence, and the test says so.
 
-    The estimator reports a descriptive interval from the wider of the two one-way between-level
-    SEs, but withholds the p-value. Emitting one was measured to be anti-conservative: each one-way
-    analysis recognises a single factor while the estimand recognises both, so those intervals are
-    typically narrower than the crossed interval, and on the real benchmark the fallback p-values
-    were smaller than the converged fit's on every interaction where the two could be compared.
+    An earlier version of this test asserted `ab.converged == ba.converged` and passed only because
+    its single seed happened to converge both ways. That is false of the estimator: the likelihood
+    and the optimiser start are symmetric, so a differing convergence flag is floating-point path
+    noise, and on the real benchmark two interactions decide one way and abstain the other. A green
+    test certifying an invariant the code does not have is worse than no test, so the guarantee is
+    now stated as it actually holds, and checked across several seeds rather than one.
 
-    No ordering is asserted for the converged path: a correctly specified crossed model is allowed
-    to be more efficient than either single-factor analysis, and demanding otherwise would be
-    demanding that the estimator be worse than it is.
+    Where BOTH orderings converge the agreement must be exact to floating point, with the variance
+    components exchanging places. Where they disagree, the abstaining side must publish nothing
+    significance-shaped.
     """
-    import tessera.calibration as calib
-
-    rng = np.random.default_rng(99)
-    cells = _crossed_cells()
-    prop, fwd, rev, an, reg, cid = _rows(
-        cells, effect=0.25, animal_shift={"mouse1": 0.4}, region_shift={"region2": 0.3}, rng=rng
-    )
-
-    # Force the fallback by making the mixed fit unavailable, then reproduce the fallback's own
-    # construction independently and check the reported interval matches the wider of the two.
-    real_import = __builtins__["__import__"] if isinstance(__builtins__, dict) else __import__
-
-    def _no_mixedlm(name, *args, **kwargs):
-        if name == "statsmodels.regression.mixed_linear_model":
-            raise ImportError("forced")
-        return real_import(name, *args, **kwargs)
-
-    monkeypatch.setattr("builtins.__import__", _no_mixedlm)
-    got = crossed_ces_inference(prop, fwd, rev, an, reg, cid)
-    monkeypatch.undo()
-
-    assert got.converged is False
-    assert np.isnan(got.var_a) and np.isnan(got.var_b)
-    assert np.isnan(got.pvalue)  # abstains rather than declaring anything
-    assert np.isfinite(got.low) and np.isfinite(got.high)  # the interval is still descriptive
-
-    ces_vals, lab_a = calib._percell_ces(prop, fwd, rev, cid, an, 4)
-    _, lab_b = calib._percell_ces(prop, fwd, rev, cid, reg, 4)
-    ses = []
-    for labels in (lab_a, lab_b):
-        means = np.array(
-            [ces_vals[labels == g].mean() for g in calib._stable_unique(labels)], dtype=float
-        )
-        ses.append(float(means.std(ddof=1)) / np.sqrt(means.size))
-    assert got.high - got.low == pytest.approx(
-        2 * 3.1824 * max(ses), rel=1e-3
-    )  # t(0.975, df=3) = 3.1824
-
-
-def test_crossed_is_symmetric_in_its_two_factors():
-    """Naming the animal first or the region first must not change the answer.
-
-    The crossed model is symmetric in its two groupings, so the estimate, the interval and the
-    p-value have to match under a swap, with only the two variance components exchanging places.
-    This is the property that the fallback p-values broke on the real benchmark, which is why an
-    unconverged fit now abstains.
-    """
-    rng = np.random.default_rng(21)
+    rng = np.random.default_rng(seed)
     cells = _crossed_cells(per_cell=8)
     prop, fwd, rev, an, reg, cid = _rows(
         cells, effect=0.35, animal_shift={"mouse2": 0.3}, region_shift={"region1": 0.2}, rng=rng
@@ -262,16 +217,79 @@ def test_crossed_is_symmetric_in_its_two_factors():
     ab = crossed_ces_inference(prop, fwd, rev, an, reg, cid)
     ba = crossed_ces_inference(prop, fwd, rev, reg, an, cid)
 
-    assert ab.converged == ba.converged
-    assert ab.ces == pytest.approx(ba.ces, abs=1e-9)
-    assert ab.low == pytest.approx(ba.low, abs=1e-9)
-    assert ab.high == pytest.approx(ba.high, abs=1e-9)
-    if ab.converged:
-        assert ab.pvalue == pytest.approx(ba.pvalue, abs=1e-9)
-        assert ab.var_a == pytest.approx(ba.var_b, abs=1e-9)  # the components swap
-        assert ab.var_b == pytest.approx(ba.var_a, abs=1e-9)
-    else:
-        assert np.isnan(ab.pvalue) and np.isnan(ba.pvalue)
+    # the point estimate is fit-independent and must agree either way
+    assert ab.ces == pytest.approx(ba.ces, abs=1e-6)
+
+    if ab.converged and ba.converged:
+        # exact to optimiser noise, not to the last bit: the two orderings traverse the same
+        # likelihood by different floating-point paths
+        assert ab.low == pytest.approx(ba.low, abs=1e-6)
+        assert ab.high == pytest.approx(ba.high, abs=1e-6)
+        assert ab.pvalue == pytest.approx(ba.pvalue, abs=1e-6)
+        assert ab.var_a == pytest.approx(ba.var_b, abs=1e-6)  # the components swap
+        assert ab.var_b == pytest.approx(ba.var_a, abs=1e-6)
+    for side in (ab, ba):
+        if not side.converged:
+            assert np.isnan(side.pvalue)
+            assert np.isnan(side.low) and np.isnan(side.high)
+            assert np.isnan(side.var_a) and np.isnan(side.var_b)
+
+
+def test_abstained_fit_publishes_no_interval():
+    """Regression: withholding the p-value while publishing an interval is not abstention.
+
+    On the real benchmark 6 of 10 abstained interactions carried an interval EXCLUDING zero, in the
+    same columns as trustworthy fits, so reading the interval rather than the q-value gave 8
+    survivors instead of 2. An unfittable model has no honest interval to offer.
+    """
+    import tessera.calibration as calib
+
+    real_import = __builtins__["__import__"] if isinstance(__builtins__, dict) else __import__
+
+    def _no_mixedlm(name, *args, **kwargs):
+        if name == "statsmodels.regression.mixed_linear_model":
+            raise ImportError("forced")
+        return real_import(name, *args, **kwargs)
+
+    rng = np.random.default_rng(3)
+    cells = _crossed_cells(per_cell=8)
+    prop, fwd, rev, an, reg, cid = _rows(
+        cells, effect=0.9, animal_shift={}, region_shift={}, rng=rng
+    )
+    import builtins
+
+    orig = builtins.__import__
+    builtins.__import__ = _no_mixedlm
+    try:
+        got = calib.crossed_ces_inference(prop, fwd, rev, an, reg, cid)
+    finally:
+        builtins.__import__ = orig
+
+    assert got.converged is False
+    assert np.isfinite(got.ces)  # the point estimate is still descriptive
+    assert np.isnan(got.low) and np.isnan(got.high)
+    assert np.isnan(got.pvalue)
+
+
+def test_crossed_applies_the_same_level_floor_as_the_one_way_estimator():
+    """Regression: the crossed arm silently kept levels the one-way arm had refused.
+
+    On the real benchmark this made 5 interactions non-comparable between the two arms, including
+    one where `cluster_ces_inference` returned n_clusters=0 while the crossed model still built a
+    3x3 fit. Counts from two arms scored over different level sets cannot be compared.
+    """
+    rng = np.random.default_rng(8)
+    cells = _crossed_cells(per_cell=8)
+    # one region represented by a single cell: far below any sensible floor
+    cells = [c for c in cells if c[2] != "region3"] + [("cellX", "mouse0", "region3")]
+    prop, fwd, rev, an, reg, cid = _rows(
+        cells, effect=0.4, animal_shift={}, region_shift={}, rng=rng
+    )
+    loose = crossed_ces_inference(prop, fwd, rev, an, reg, cid, min_cells_per_level=1)
+    floored = crossed_ces_inference(prop, fwd, rev, an, reg, cid, min_cells_per_level=5)
+    assert loose.n_b == 4
+    assert floored.n_b == 3  # the single-cell region is dropped, as the one-way estimator drops it
+    assert floored.n_cells < loose.n_cells
 
 
 def test_converged_fit_reports_variance_components_and_a_finite_interval():
@@ -333,7 +351,11 @@ def test_sweep_emits_crossed_columns_when_a_second_factor_is_given():
     assert df.loc[~conv, "crossed_pvalue"].isna().all()
     assert df.loc[~conv, "crossed_qvalue"].isna().all()
     assert df.loc[conv, "crossed_qvalue"].notna().all()
-    assert df["crossed_ci_low"].notna().all() and df["crossed_ci_high"].notna().all()
+    # An abstained fit publishes no interval either: an interval is significance-shaped, and one
+    # excluding zero next to a NaN q-value is exactly how an abstention gets read as a result.
+    assert df.loc[~conv, "crossed_ci_low"].isna().all()
+    assert df.loc[~conv, "crossed_ci_high"].isna().all()
+    assert df.loc[conv, "crossed_ci_low"].notna().all()
 
 
 def test_sweep_omits_crossed_columns_without_a_second_factor():

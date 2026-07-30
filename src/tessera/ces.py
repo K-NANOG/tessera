@@ -202,6 +202,10 @@ def ces_from_arrays_clustered(
             )
         res.crossed_ci = crossed_ces_inference(
             prop, fwd, rev, cluster, cluster_b, cell, conf=conf, alternative=alternative,
+            # Same floor the one-way arm uses, so the two are scored over the same level set.
+            # Without it the crossed model kept levels `cluster_ces_inference` had refused, and
+            # the counts from the two arms were not level-for-level comparable.
+            min_cells_per_level=min_cells_per_cluster,
         )
     return res
 

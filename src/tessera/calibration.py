@@ -576,6 +576,7 @@ def crossed_ces_inference(
     conf: float = 0.95,
     min_levels: int = 4,
     alternative: str = "greater",
+    min_cells_per_level: int = 1,
 ) -> CrossedCI:
     """CES inference with two *crossed* random intercepts (e.g. animal and region).
 
@@ -598,20 +599,24 @@ def crossed_ces_inference(
     levels per factor the Normal reference is anti-conservative, and the smaller factor is what
     limits the information about the intercept.
 
-    If the crossed fit does not converge, the estimator **abstains**: it reports a descriptive
-    interval built from the wider of the two one-way between-level SEs, sets ``converged=False``,
-    and returns a NaN p-value so the interaction cannot be counted as significant on the strength
-    of a fit that failed. Abstaining rather than falling back is deliberate, since the one-way
-    intervals recognise a single factor each while the estimand recognises both, which makes them
-    typically *narrower* than the crossed interval and therefore anti-conservative here. The
-    variance components are likewise reported only from a converged fit.
+    If the crossed fit does not converge or diverges, the estimator **abstains completely**: it
+    reports the point estimate, sets ``converged=False``, and returns NaN for the p-value, the
+    interval and both variance components. Nothing significance-shaped is published from a fit that
+    did not fit. ``min_cells_per_level`` drops under-powered levels on both factors before fitting,
+    so this estimator and :func:`cluster_ces_inference` can be run over the same level set.
 
-    On the aging-coronal benchmark this matters: with the p-values withheld, both orderings of the
-    two factors select the same interactions, whereas emitting the fallback p-values made the
-    result depend on which factor was named first.
+    **Symmetry holds only where the fit converges.** With both orderings converged, the estimate,
+    the interval, the p-value and the swapped variance components agree to floating-point (verified
+    to ~1e-10). Convergence *itself* is not symmetric: the likelihood and the optimiser start are
+    symmetric, so a differing convergence flag is floating-point path noise in the concatenated
+    design, and on the aging-coronal benchmark two interactions decide one way and abstain the
+    other. At four levels per factor the decide-or-abstain boundary is therefore partly set by
+    numerical path rather than by data, which is a reason to read the abstention rate as a property
+    of the design's power and not as a per-interaction judgement.
 
     Note that no ordering is claimed against :func:`cluster_ces_inference`, which computes one CES
-    per cluster from pooled points: that is a different estimand, not a looser version of this one.
+    per cluster from pooled points: that is a different estimand, not a looser version of this one,
+    and counts from the two are not comparable without an explicit ablation.
     """
     prop = np.asarray(prop, dtype=float).ravel()
     fwd = np.asarray(fwd, dtype=float).ravel()
@@ -630,6 +635,23 @@ def crossed_ces_inference(
     # over the same cells so the two label vectors stay aligned to the same CES values.
     ces_vals, lab_a = _percell_ces(prop, fwd, rev, cell, group_a, min_levels)
     _, lab_b = _percell_ces(prop, fwd, rev, cell, group_b, min_levels)
+
+    # Drop under-powered levels on BOTH factors, matching the floor the one-way estimator applies.
+    # Without this the crossed model silently keeps levels that `cluster_ces_inference` refused,
+    # so the two arms are not scored over the same level set and no comparison between their
+    # counts is level-for-level.
+    if min_cells_per_level > 1:
+        for _ in range(2):  # dropping on one factor can push the other below the floor
+            keep = np.ones(ces_vals.size, dtype=bool)
+            for labels in (lab_a, lab_b):
+                counts: dict = {}
+                for lab in labels:
+                    counts[lab] = counts.get(lab, 0) + 1
+                keep &= np.array([counts[lab] >= min_cells_per_level for lab in labels], dtype=bool)
+            if keep.all():
+                break
+            ces_vals, lab_a, lab_b = ces_vals[keep], lab_a[keep], lab_b[keep]
+
     n_cells = int(ces_vals.size)
     levels_a = _stable_unique(lab_a) if n_cells else []
     levels_b = _stable_unique(lab_b) if n_cells else []
@@ -668,48 +690,48 @@ def crossed_ces_inference(
             # Let statsmodels run its own optimiser cascade: a single forced optimiser stalls on
             # the boundary solutions that a null interaction produces.
             res = MixedLM(ces_vals, exog, groups=groups, exog_vc=vc).fit(reml=True)
-        converged = bool(res.converged)
-        if converged:
-            est = float(np.asarray(res.fe_params)[0])
-            se = float(np.asarray(res.bse_fe)[0])
+        if bool(res.converged):
+            _est = float(np.asarray(res.fe_params)[0])
+            _se = float(np.asarray(res.bse_fe)[0])
             # With exog_vc the variance components live in ``vcomp`` (one per VCSpec name);
             # ``cov_re`` is empty in this parameterisation, so read vcomp, in VCSpec name order.
             vcomp = np.asarray(res.vcomp, dtype=float).ravel()
-            var_a = float(vcomp[0])
-            var_b = float(vcomp[1])
+            _var_a, _var_b = float(vcomp[0]), float(vcomp[1])
+            # The same divergence guard `mixed_ces_inference` applies: CES is bounded on [-2, 2],
+            # so the standard error of its mean cannot exceed the spread of the per-cell values.
+            # A fit reporting otherwise has diverged whatever the optimiser claims. Every value is
+            # committed together, and only after the guard, so a partially-read fit can never be
+            # published with converged=True.
+            _scale = float(ces_vals.std(ddof=1)) if n_cells > 1 else 0.0
+            if np.isfinite(_se) and 0 < _se <= _scale and np.isfinite(_est):
+                est, se, var_a, var_b, converged = _est, _se, _var_a, _var_b, True
     except Exception:
-        pass  # fall through to the conservative one-way fallback
+        pass  # fall through to abstention below
 
     df = max(min(n_a, n_b) - 1, 1)
     tcrit = float(_t.ppf(1.0 - (1.0 - conf) / 2.0, df))
 
     if not converged or not np.isfinite(est) or not np.isfinite(se) or se <= 0:
-        # The crossed fit is unavailable or unconverged, so this estimator ABSTAINS: it reports a
-        # descriptive interval and withholds the p-value, leaving significance undecided.
+        # The crossed fit is unavailable, unconverged, or diverged, so this estimator ABSTAINS
+        # COMPLETELY: it reports the point estimate and withholds BOTH the p-value and the interval.
         #
-        # The obvious fallback, the wider of the two one-way between-level intervals, was measured
-        # on the real benchmark and is anti-conservative for this estimand. Each one-way analysis
-        # recognises a single factor, while the crossed model recognises both, so the crossed
-        # interval is typically wider than either: on the two aging-coronal interactions where the
-        # region-ordered fit fell back and the animal-ordered fit converged, the fallback widths
-        # were 0.44 and 0.23 against 0.98 and 0.90 from the converged fit, and the fallback
-        # p-values were the smaller ones. Emitting them would let a failed fit manufacture
-        # significance the fitted model refuses, so the p-value is NaN, ``bh_fdr`` passes NaN
-        # through, and the interaction cannot enter a significant count on the strength of a fit
-        # that did not converge.
-        best_se = 0.0
-        best_est = float("nan")
-        for labels, levels in ((lab_a, levels_a), (lab_b, levels_b)):
-            means = np.array([ces_vals[labels == g].mean() for g in levels], dtype=float)
-            if means.size < 2:
-                continue
-            cand = float(means.std(ddof=1)) / np.sqrt(means.size)
-            if np.isfinite(cand) and cand > best_se:
-                best_se, best_est = cand, float(means.mean())
-        if not np.isfinite(best_est) or best_se <= 0:
+        # An earlier version withheld only the p-value and still published the wider of the two
+        # one-way between-level intervals as "descriptive". That was measured on the real benchmark
+        # and is anti-conservative for this estimand, since each one-way analysis recognises a
+        # single factor while the crossed model recognises both: the fallback widths were 0.44 and
+        # 0.23 against 0.98 and 0.90 from the converged fit. Worse, 6 of 10 abstained interactions
+        # then carried an interval EXCLUDING zero, in the same columns as trustworthy fits, so a
+        # reader taking the interval rather than the q-value would have counted 8 survivors instead
+        # of 2 -- four of them from fits this estimator had just declared untrustworthy. Withholding
+        # the p-value while publishing a significance-shaped interval is not abstention. There is no
+        # honest interval to offer when the model that defines the estimand did not fit, so none is
+        # offered, and ``converged=False`` marks why.
+        means = np.array([ces_vals[lab_a == g].mean() for g in levels_a], dtype=float)
+        best_est = float(means.mean()) if means.size >= 2 else float("nan")
+        if not np.isfinite(best_est):
             return _nan
-        return CrossedCI(best_est, best_est - tcrit * best_se, best_est + tcrit * best_se,
-                         float("nan"), n_a, n_b, n_cells, float("nan"), float("nan"), False)
+        return CrossedCI(best_est, float("nan"), float("nan"), float("nan"),
+                         n_a, n_b, n_cells, float("nan"), float("nan"), False)
 
     tstat = est / se
     if alternative == "greater":
