@@ -1,0 +1,258 @@
+"""Recovering the animal label, and inference for the crossed animal x region design."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from tessera import (
+    crossed_ces_inference,
+    crossing_table,
+    labels_from_obs,
+)
+
+LEVELS = np.array([1.0, 2.0, 4.0, 7.0, 10.0])
+
+
+NOISE = 0.6  # large enough that a cell's own CES is a noisy estimate, as it is on real tissue
+
+
+def _rows(cells, *, effect, animal_shift, region_shift, rng):
+    """Synthesise (prop, fwd, rev, animal, region, cell) rows with a known signal decomposition.
+
+    Each cell contributes the same perturbation grid. The *strength* of a cell's forward
+    dose-response is ``effect`` plus the shifts for its animal and region; the reverse direction
+    carries no trend, so a cell's CES tracks its forward strength.
+
+    The shifts have to modulate the strength rather than add a constant tilt: CES is built from
+    Spearman correlations, so adding a per-animal offset to a monotone ramp leaves every per-cell
+    rank correlation pinned at 1 and the animal effect would be invisible by construction. Noise
+    at ``NOISE`` keeps each cell's CES a noisy draw, which is what gives the between-animal and
+    between-region spreads something to be estimated from.
+    """
+    prop, fwd, rev, an, reg, cid = [], [], [], [], [], []
+    for cell, animal, region in cells:
+        strength = effect + animal_shift.get(animal, 0.0) + region_shift.get(region, 0.0)
+        prop.extend(LEVELS)
+        fwd.extend(1.0 + strength * LEVELS + rng.normal(0.0, NOISE, LEVELS.size))
+        rev.extend(1.0 + rng.normal(0.0, NOISE, LEVELS.size))
+        an.extend([animal] * LEVELS.size)
+        reg.extend([region] * LEVELS.size)
+        cid.extend([cell] * LEVELS.size)
+    return (
+        np.array(prop), np.array(fwd), np.array(rev),
+        np.array(an, dtype=object), np.array(reg, dtype=object), np.array(cid, dtype=object),
+    )
+
+
+def _crossed_cells(n_animals=4, n_regions=4, per_cell=6):
+    """A fully crossed design: every region sampled in every animal, as the test split is."""
+    out = []
+    k = 0
+    for a in range(n_animals):
+        for r in range(n_regions):
+            for _ in range(per_cell):
+                out.append((f"cell{k}", f"mouse{a}", f"region{r}"))
+                k += 1
+    return out
+
+
+# --- label recovery -------------------------------------------------------------------------
+
+
+def test_labels_from_obs_maps_barcodes_to_animals():
+    obs = {"bc1": "11", "bc2": "33", "bc3": "11"}
+    got = labels_from_obs(["bc1", "bc3", "bc2"], obs)
+    assert list(got) == ["11", "11", "33"]
+
+
+def test_labels_from_obs_refuses_to_guess_on_a_missing_barcode():
+    # Silent misalignment of replicate labels would corrupt every downstream interval.
+    with pytest.raises(KeyError, match="absent from the label mapping"):
+        labels_from_obs(["bc1", "nope"], {"bc1": "11"})
+
+
+def test_labels_from_obs_can_emit_none_when_asked():
+    got = labels_from_obs(["bc1", "nope"], {"bc1": "11"}, missing="none")
+    assert list(got) == ["11", None]
+
+
+def test_labels_from_obs_tolerates_non_string_barcodes():
+    got = labels_from_obs([np.str_("bc1")], {"bc1": "11"})
+    assert list(got) == ["11"]
+
+
+# --- design diagnosis -----------------------------------------------------------------------
+
+
+def test_crossing_table_detects_a_crossed_design():
+    cells = _crossed_cells(n_animals=3, n_regions=2, per_cell=1)
+    animals = [c[1] for c in cells]
+    regions = [c[2] for c in cells]
+    a_levels, b_levels, counts = crossing_table(animals, regions)
+    assert len(a_levels) == 3 and len(b_levels) == 2
+    assert (counts > 0).all()  # crossed: no empty cell in the table
+
+
+def test_crossing_table_detects_a_nested_design():
+    animals = ["m0", "m0", "m1", "m1"]
+    regions = ["r0", "r0", "r1", "r1"]  # each animal sees exactly one region
+    _, _, counts = crossing_table(animals, regions)
+    assert ((counts > 0).sum(axis=1) == 1).all()
+
+
+def test_crossing_table_rejects_mismatched_lengths():
+    with pytest.raises(ValueError, match="length mismatch"):
+        crossing_table(["a"], ["a", "b"])
+
+
+# --- crossed inference ----------------------------------------------------------------------
+
+
+def test_crossed_recovers_a_real_effect_and_reports_both_factor_counts():
+    rng = np.random.default_rng(444)
+    cells = _crossed_cells()
+    prop, fwd, rev, an, reg, cid = _rows(
+        cells, effect=0.30, animal_shift={}, region_shift={}, rng=rng
+    )
+    got = crossed_ces_inference(prop, fwd, rev, an, reg, cid)
+    assert got.n_a == 4 and got.n_b == 4
+    assert got.ces > 0
+    assert got.low > 0  # a genuine, animal-consistent effect stays significant
+    assert got.pvalue < 0.05
+
+
+def test_crossed_is_not_fooled_by_a_signal_carried_by_one_animal():
+    """The animal-side pseudoreplication trap, and the reason the animal label is worth recovering.
+
+    The effect here lives entirely in one mouse: there is no population effect at all. Because the
+    design is crossed, that one mouse contributes to every region, so the signal looks evenly
+    spread across regions and nothing about the *spatial* grouping reveals the problem. Treating
+    cells as independent is duly fooled. Fitting the animal factor exposes it: the spread is
+    attributed to the animal, and the interval on the population effect widens to admit zero.
+    """
+    rng = np.random.default_rng(7)
+    cells = _crossed_cells()
+    prop, fwd, rev, an, reg, cid = _rows(
+        cells, effect=0.0, animal_shift={"mouse0": 3.0}, region_shift={}, rng=rng
+    )
+
+    # the naive cell-as-replicate interval: thousands of correlated cells counted as independent
+    from scipy.stats import t as _t
+
+    import tessera.calibration as calib
+
+    ces_vals, _ = calib._percell_ces(prop, fwd, rev, cid, an, 4)
+    naive_se = float(ces_vals.std(ddof=1)) / np.sqrt(ces_vals.size)
+    naive_low = float(ces_vals.mean()) - float(_t.ppf(0.975, ces_vals.size - 1)) * naive_se
+    assert naive_low > 0  # the trap: cell-as-replicate calls a one-animal artefact significant
+
+    crossed = crossed_ces_inference(prop, fwd, rev, an, reg, cid)
+    assert crossed.n_a == 4 and crossed.n_b == 4
+    assert crossed.low <= 0  # correctly refuses to call it significant
+    assert crossed.pvalue > 0.05
+    if crossed.converged:
+        # and it says *where* the spread lives: between animals, not between regions
+        assert crossed.var_a > crossed.var_b
+
+
+def test_crossed_reports_variance_for_the_factor_that_carries_the_spread():
+    rng = np.random.default_rng(11)
+    cells = _crossed_cells()
+    prop, fwd, rev, an, reg, cid = _rows(
+        cells,
+        effect=0.2,
+        animal_shift={"mouse0": 0.5, "mouse3": -0.4},
+        region_shift={},
+        rng=rng,
+    )
+    got = crossed_ces_inference(prop, fwd, rev, an, reg, cid)
+    if got.converged:  # variance components are only meaningful from a converged fit
+        assert got.var_a > got.var_b
+
+
+def test_crossed_degenerate_inputs_return_nan_not_an_exception():
+    rng = np.random.default_rng(3)
+    # a single animal: the crossed design collapses, so there is nothing to estimate
+    cells = [(f"cell{k}", "mouse0", "region0") for k in range(4)]
+    prop, fwd, rev, an, reg, cid = _rows(
+        cells, effect=0.3, animal_shift={}, region_shift={}, rng=rng
+    )
+    got = crossed_ces_inference(prop, fwd, rev, an, reg, cid)
+    assert np.isnan(got.ces)
+    assert got.converged is False
+
+
+def test_crossed_rejects_mismatched_lengths():
+    with pytest.raises(ValueError, match="length mismatch"):
+        crossed_ces_inference(
+            np.ones(4), np.ones(4), np.ones(4),
+            np.array(["a"] * 4, dtype=object),
+            np.array(["b"] * 3, dtype=object),
+            np.array(["c"] * 4, dtype=object),
+        )
+
+
+def test_unconverged_fit_falls_back_to_the_wider_one_way_interval(monkeypatch):
+    """The safety property on the path where the fit cannot be trusted.
+
+    A crossed fit that does not converge must not be able to *buy* significance. On that path the
+    estimator is required to report the wider of the two one-way between-level intervals computed
+    on the same per-cell CES values, so failing to fit can only ever cost precision.
+
+    No ordering is asserted for the converged path: a correctly specified crossed model is allowed
+    to be more efficient than either single-factor analysis, and demanding otherwise would be
+    demanding that the estimator be worse than it is.
+    """
+    import tessera.calibration as calib
+
+    rng = np.random.default_rng(99)
+    cells = _crossed_cells()
+    prop, fwd, rev, an, reg, cid = _rows(
+        cells, effect=0.25, animal_shift={"mouse1": 0.4}, region_shift={"region2": 0.3}, rng=rng
+    )
+
+    # Force the fallback by making the mixed fit unavailable, then reproduce the fallback's own
+    # construction independently and check the reported interval matches the wider of the two.
+    real_import = __builtins__["__import__"] if isinstance(__builtins__, dict) else __import__
+
+    def _no_mixedlm(name, *args, **kwargs):
+        if name == "statsmodels.regression.mixed_linear_model":
+            raise ImportError("forced")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr("builtins.__import__", _no_mixedlm)
+    got = crossed_ces_inference(prop, fwd, rev, an, reg, cid)
+    monkeypatch.undo()
+
+    assert got.converged is False
+    assert np.isnan(got.var_a) and np.isnan(got.var_b)
+
+    ces_vals, lab_a = calib._percell_ces(prop, fwd, rev, cid, an, 4)
+    _, lab_b = calib._percell_ces(prop, fwd, rev, cid, reg, 4)
+    ses = []
+    for labels in (lab_a, lab_b):
+        means = np.array(
+            [ces_vals[labels == g].mean() for g in calib._stable_unique(labels)], dtype=float
+        )
+        ses.append(float(means.std(ddof=1)) / np.sqrt(means.size))
+    assert got.high - got.low == pytest.approx(
+        2 * 3.1824 * max(ses), rel=1e-3
+    )  # t(0.975, df=3) = 3.1824
+
+
+def test_converged_fit_reports_variance_components_and_a_finite_interval():
+    rng = np.random.default_rng(5)
+    cells = _crossed_cells(per_cell=10)
+    prop, fwd, rev, an, reg, cid = _rows(
+        cells,
+        effect=0.4,
+        animal_shift={"mouse0": 0.5, "mouse3": -0.3},
+        region_shift={},
+        rng=rng,
+    )
+    got = crossed_ces_inference(prop, fwd, rev, an, reg, cid)
+    if got.converged:
+        assert np.isfinite(got.var_a) and np.isfinite(got.var_b)
+        assert got.high > got.low
+        assert got.n_cells == len(cells)

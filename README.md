@@ -11,25 +11,27 @@
 ![lint](https://img.shields.io/badge/lint-ruff-black.svg)
 ![status](https://img.shields.io/badge/status-alpha-orange.svg)
 
-CausalInteractionBench ships 133 curated sender-to-receiver gene-set interactions as data, and it does not ship the code that scores a model on them. tessera is that code. It implements the Causality Enrichment Score for any spatial perturbation model behind one small interface, and it adds the interval, the null, and the multiple-testing correction the raw release never carried. The benchmark and the SpatialProp model it accompanies come from sun, buendia, brunet and zou [1,2].
+CausalInteractionBench ships 133 curated sender-to-receiver gene-set interactions as data, and the Causality Enrichment Score that grades a model on them exists as analysis code welded to SpatialProp, the network it accompanied, so the number can be recomputed for that model and for no other. tessera lifts the score off the model. It implements CES for any spatial perturbation model behind one small interface, and wraps it in the interval, the null and the multiple-testing correction a bare CES number needs. The benchmark and the SpatialProp model it accompanies come from sun, buendia, brunet and zou [1,2].
 
 ## The metric
 
 CES reads whether one gene set drives another in a single direction. For each interaction you scale the sender gene set across a geometric grid, `10**linspace(0, 1, N)` on `[1, 10]`, and read the receiver's normalized response in the masked center cell, which gives `ρ_forward`. You then run the reverse, scaling the receiver and watching the sender, which gives `ρ_reverse`. CES is `ρ_forward` minus `ρ_reverse`. A symmetric coincidence moves both directions together and cancels to zero, so only a genuine one-way cause survives the subtraction.
 
-Point a model at the benchmark and tessera returns one row per interaction, each with a CES, a confidence interval, a permutation p-value, and an FDR-adjusted q-value across all 133.
+Point a model at the benchmark and tessera returns one row per interaction, each with a CES, a confidence interval, a permutation p-value, and an FDR-adjusted q-value across all 133. That default row takes the cell as the replicate; the region-level estimators below are opt-in and need per-cell cluster labels.
 
 ## Why the calibration matters
 
-A bare CES number hides three statistical traps, and since the benchmark ships as gene-set data the scorer that must handle them does not exist in the release.
+A bare CES number hides three statistical traps.
 
-Sun and co-authors already make this argument one layer down in TISSUE [3], since an imputed expression value carried into a downstream test without its uncertainty yields findings that read as significant and are not, so the estimator there is wrapped in a calibration layer before anything is inferred from it; tessera applies the same construction to CES.
+Sun and co-authors already make this argument one layer down in TISSUE [3], since an imputed expression value carried into a downstream test without its uncertainty yields findings that read as significant and are not, so the estimator there is wrapped in a calibration layer before anything is inferred from it; tessera applies the same requirement to CES. The machinery differs, conformal intervals on a predicted expression value there against a rank-correlation contrast here, so what carries over is the obligation and not the construction.
 
-Cells packed side by side in tissue share the same local chemistry, so their responses are correlated. Counting each cell as an independent draw is the pseudoreplication error squair and co-authors named [4]. In simulation under a true null it drives the false-positive rate to roughly 45%, about nine times nominal. tessera makes the region or the animal the replicate, either through a between-cluster interval (pseudobulk) or a random intercept in the manner of NEBULA [5], and reports the two as an agreeing cross-check.
+Cells packed side by side in tissue share the same local chemistry, so their responses are correlated. Counting each cell as an independent draw is the pseudoreplication error squair and co-authors named [4]. In simulation under a true null it drives the false-positive rate to roughly 45%, about nine times nominal. tessera makes the region the replicate, either through a between-cluster interval (pseudobulk) or a random intercept in the manner of NEBULA [5], and reports the two together. When the mixed fit degenerates it falls back to the pseudobulk standard error and reports `converged=False`, so the two agree by construction in that branch and agreement counts as a check only when that flag is true.
+
+The animal is the better unit, and on this substrate it is not a substitute for the region but a second factor beside it. The built graphs carry the region and not the animal, because the dataset builder subsets cells by `mouse_id` to choose a sample and then keeps only the barcode, so the animal is one join away rather than absent: `labels_from_obs` recovers it from `AnnData.obs`, against datasets already on disk and with no rebuild. Recovering it shows the aging-coronal test split to be a *crossed* design, four animals by four regions with every region sampled in every animal, which means clustering on region leaves the between-animal variance in the residual and clustering on animal leaves the between-region variance there. `crossed_ces_inference` fits both as crossed random intercepts and reports each variance component, so the two sources are separated rather than confounded; `crossing_table` is the diagnostic to run first, since on a nested design the one-way estimators are better conditioned. Two limits are worth stating plainly. The animal count is four, the same as the region count, so this buys the correct unit and not more power. And in that split each animal sits at a different age, 4.3, 9.8, 23.5 and 28.5 months, so animal and age are collinear and the animal factor cannot be separated from age. The published numbers below still come from region-clustering: the animal-level run has not been done.
 
 `ρ_forward` and `ρ_reverse` share the same perturbation grid, so they are dependent and overlapping, and the textbook interval for their difference is the wrong width. tessera attaches the MOVER interval of zou [6], the correct construction for the difference of two overlapping dependent correlations.
 
-Real gene sets are co-regulated, so a null built from random genes is too easy to beat and inflates significance. tessera replaces it with an inter-gene-correlation-aware null, a CAMERA variance-inflation factor after wu and smyth [7] alongside a rotation null after langsrud [8] that scrambles while preserving the correlation structure. Testing 133 interactions at once is then controlled with benjamini-hochberg, which the sweep itself warrants since every one of the pre-specified 133 is scored, whereas a handful of hypotheses chosen by hand would not call for the correction.
+Real gene sets are co-regulated, so a null built from random genes is too easy to beat and inflates significance. The shipped p-value avoids that null rather than correcting it, permuting the perturbation levels while the gene sets stay fixed, so what is tested is whether the response tracks the level. That permutation runs over the pooled rows, so it inherits the cell-as-unit count and stays anticonservative under the spatial correlation above; the replicate correction is the separate repair for that, and the two do different jobs. Correlation-aware alternatives ship as functions, a CAMERA variance-inflation factor after wu and smyth [7] and a rotation null after langsrud [8] that scrambles while preserving the correlation structure, and neither is wired into the default pipeline. Testing 133 interactions at once is then controlled with benjamini-hochberg, which the sweep itself warrants since every one of the pre-specified 133 is scored, whereas a handful of hypotheses chosen by hand would not call for the correction.
 
 ## The grader grades itself
 
@@ -54,7 +56,7 @@ from tessera.io import Benchmark
 from tessera.ces import run_benchmark
 
 bench = Benchmark.from_env()          # reads $TESSERA_DATA
-results = run_benchmark(model, bench) # one calibrated row per interaction
+results = run_benchmark(model, bench) # one row per interaction, cell as replicate
 results.to_dataframe().head()
 ```
 

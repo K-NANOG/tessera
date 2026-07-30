@@ -119,6 +119,7 @@ class SpatialPropAdapter:
         self._cache: list[tuple] = []  # (data_on_device, actual[n_graphs, n_genes], out[...])
         center_celltypes: list = []  # per-cell receiver type, aligned to the vstack row order
         center_regions: list = []    # per-cell tissue region (a spatial cluster label)
+        center_cell_ids: list = []   # per-cell source barcode, the join key back to AnnData.obs
         with torch.no_grad():
             for data in loader:
                 data = data.to(device)
@@ -131,6 +132,7 @@ class SpatialPropAdapter:
                 ng = int(actual.shape[0])
                 center_celltypes.extend(_extract_per_graph(data, "center_celltype", ng))
                 center_regions.extend(_extract_per_graph(data, "region", ng))
+                center_cell_ids.extend(_extract_per_graph(data, "original_cell_id", ng))
                 self._cache.append((data, actual, out))
         if not self._cache:
             raise ValueError("empty loader: no graphs to score")
@@ -140,6 +142,12 @@ class SpatialPropAdapter:
         #: cluster label for ``run_benchmark_clustered`` (spatially-valid inference).
         self.center_celltypes = np.asarray(center_celltypes, dtype=object)
         self.center_regions = np.asarray(center_regions, dtype=object)
+        #: per-cell source barcode. The built graphs record ``region`` but not the animal: the
+        #: dataset builder subsets cells by ``mouse_id`` to choose a sample and then keeps only the
+        #: barcode. So the animal is one join away, and :func:`tessera.labels_from_obs` recovers it
+        #: from ``AnnData.obs["mouse_id"]`` without rebuilding the dataset. ``None`` entries mean
+        #: the attribute was absent (a hand-built test graph).
+        self.center_cell_ids = np.asarray(center_cell_ids, dtype=object)
 
     def _indices(self, genes: Sequence[str]) -> np.ndarray:
         return np.array(

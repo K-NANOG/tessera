@@ -2,8 +2,10 @@
 
 The Causality Enrichment Score (CES = rho_forward - rho_reverse) and everything needed to
 report it honestly: confidence intervals (Zou 2007, dependent overlapping correlations),
-studentized permutation p-values, an inter-gene-correlation-aware null, BH-FDR, baselines,
-and synthetic oracles. The core runs no model code and downloads no data.
+permutation p-values over the level vector, BH-FDR, baselines, and synthetic oracles.
+Studentization and the inter-gene-correlation-aware nulls (``camera_vif``,
+``rotation_null_ces``) are exported for callers who want them and are not used by the
+default pipeline. The core runs no model code and downloads no data.
 """
 
 from tessera.aggregate import (
@@ -19,10 +21,12 @@ from tessera.baselines import (
 )
 from tessera.calibration import (
     ClusterCI,
+    CrossedCI,
     MixedCI,
     bh_fdr,
     camera_vif,
     cluster_ces_inference,
+    crossed_ces_inference,
     fisher_z,
     inv_fisher_z,
     mixed_ces_inference,
@@ -73,6 +77,7 @@ from tessera.oracles import (
     RandomOracle,
 )
 from tessera.perturb import perturb_multiplicative, perturbation_grid
+from tessera.replicate import crossing_table, labels_from_obs, obs_column_from_h5ad
 from tessera.response import gene_set_sum, normalized_response
 
 __version__ = "0.1.0"
@@ -115,6 +120,12 @@ __all__ = [
     "ClusterCI",
     "mixed_ces_inference",
     "MixedCI",
+    # crossed replicate designs (animal x region) and the labels they need
+    "crossed_ces_inference",
+    "CrossedCI",
+    "labels_from_obs",
+    "obs_column_from_h5ad",
+    "crossing_table",
     "ces_from_arrays_clustered",
     "run_term_clustered",
     "run_benchmark_clustered",

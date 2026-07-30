@@ -532,6 +532,167 @@ def mixed_ces_inference(
                    n_clusters, n_cells, re_var, converged)
 
 
+class CrossedCI(NamedTuple):
+    """CES inference for a *crossed* replicate design: two grouping factors, neither nested.
+
+    Where :class:`ClusterCI` and :class:`MixedCI` each recognise one grouping, this recognises
+    two that cross (in the aging-coronal test split, four animals by four regions, every region
+    sampled in every animal). Clustering on one factor alone leaves the other factor's variance
+    in the residual, so a one-way interval on region is not conservative with respect to animal
+    and vice versa: it is simply blind to it.
+    """
+
+    ces: float           # fixed-effect intercept = population mean per-cell CES
+    low: float           # Wald interval, referenced to t on min(G_a, G_b) - 1 df
+    high: float
+    pvalue: float        # test of the fixed intercept against 0
+    n_a: int             # levels of the first grouping factor (e.g. animals)
+    n_b: int             # levels of the second (e.g. regions)
+    n_cells: int         # cells contributing a per-cell CES
+    var_a: float         # estimated between-level variance for factor a
+    var_b: float         # ... and for factor b
+    converged: bool      # False if the crossed fit failed and the fallback interval was used
+
+
+def crossed_ces_inference(
+    prop: np.ndarray,
+    fwd: np.ndarray,
+    rev: np.ndarray,
+    group_a: np.ndarray,
+    group_b: np.ndarray,
+    cell: np.ndarray,
+    *,
+    conf: float = 0.95,
+    min_levels: int = 4,
+    alternative: str = "greater",
+) -> CrossedCI:
+    """CES inference with two *crossed* random intercepts (e.g. animal and region).
+
+    :func:`cluster_ces_inference` and :func:`mixed_ces_inference` each model a single grouping.
+    That is the right shape when the design is nested, where the outer factor is the replicate and
+    the inner one is a subdivision of it. It is the wrong shape when the two factors cross, which
+    is what the aging-coronal test split actually is: four animals spanning four brain regions,
+    every region present in every animal, and the animals additionally differing in age. Clustering
+    on region there absorbs the region effect and leaves the animal effect in the residual, so the
+    interval answers "is this consistent across regions, pooling animals" when the biological claim
+    needing support is consistency across *animals*. Fitting both factors as crossed random
+    intercepts on the per-cell CES answers both at once, and reports each variance component so the
+    two sources are visible rather than confounded.
+
+    Use :func:`tessera.crossing_table` first: if the design turns out nested, prefer the one-way
+    estimators, which are better conditioned at these group counts.
+
+    ``group_a``/``group_b``/``cell`` are per-row labels aligned to ``prop``/``fwd``/``rev``. The
+    interval is a Wald interval referenced to a t on ``min(G_a, G_b) - 1`` df: with a handful of
+    levels per factor the Normal reference is anti-conservative, and the smaller factor is what
+    limits the information about the intercept.
+
+    If the crossed fit does not converge, or its fixed-effect SE degenerates, the estimator falls
+    back to the *wider* of the two one-way between-level SEs computed on the same per-cell CES
+    values, rather than returning NaN: a fit that cannot be trusted must not be able to yield an
+    interval narrower than either single-factor analysis of the same quantity. ``converged`` records
+    which path produced the interval, and the variance components are reported only from a
+    converged fit. Note that no ordering is claimed against :func:`cluster_ces_inference`, which
+    computes one CES per cluster from pooled points: that is a different estimand, not a looser
+    version of this one.
+    """
+    prop = np.asarray(prop, dtype=float).ravel()
+    fwd = np.asarray(fwd, dtype=float).ravel()
+    rev = np.asarray(rev, dtype=float).ravel()
+    group_a = np.asarray(group_a, dtype=object).ravel()
+    group_b = np.asarray(group_b, dtype=object).ravel()
+    cell = np.asarray(cell, dtype=object).ravel()
+    n = prop.size
+    if not (fwd.size == rev.size == group_a.size == group_b.size == cell.size == n):
+        raise ValueError("length mismatch among prop/fwd/rev/group_a/group_b/cell")
+    valid = np.isfinite(prop) & np.isfinite(fwd) & np.isfinite(rev)
+    prop, fwd, rev = prop[valid], fwd[valid], rev[valid]
+    group_a, group_b, cell = group_a[valid], group_b[valid], cell[valid]
+
+    # Per-cell CES, carrying both labels through. _percell_ces threads one label; run it twice
+    # over the same cells so the two label vectors stay aligned to the same CES values.
+    ces_vals, lab_a = _percell_ces(prop, fwd, rev, cell, group_a, min_levels)
+    _, lab_b = _percell_ces(prop, fwd, rev, cell, group_b, min_levels)
+    n_cells = int(ces_vals.size)
+    levels_a = _stable_unique(lab_a) if n_cells else []
+    levels_b = _stable_unique(lab_b) if n_cells else []
+    n_a, n_b = len(levels_a), len(levels_b)
+    _nan = CrossedCI(float("nan"), float("nan"), float("nan"), float("nan"),
+                     n_a, n_b, n_cells, float("nan"), float("nan"), False)
+    if n_a < 2 or n_b < 2 or n_cells < 3:
+        return _nan
+
+    from scipy.stats import t as _t
+
+    est = se = float("nan")
+    var_a = var_b = float("nan")
+    converged = False
+    try:
+        from statsmodels.regression.mixed_linear_model import MixedLM, VCSpec
+
+        # Crossed random effects in MixedLM: put every cell in ONE group, then give that group two
+        # variance components whose design matrices are the indicators of each factor. This is the
+        # standard encoding for crossed effects and avoids a formula/patsy round-trip.
+        def _dummies(labels: np.ndarray, levels: list) -> np.ndarray:
+            codes = {lab: i for i, lab in enumerate(levels)}
+            mat = np.zeros((labels.size, len(levels)), dtype=float)
+            mat[np.arange(labels.size), [codes[v] for v in labels]] = 1.0
+            return mat
+
+        vc = VCSpec(
+            names=["a", "b"],
+            colnames=[[str(x) for x in levels_a], [str(x) for x in levels_b]],
+            mats=[[_dummies(lab_a, levels_a)], [_dummies(lab_b, levels_b)]],
+        )
+        groups = np.zeros(n_cells, dtype=int)
+        exog = np.ones((n_cells, 1))
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            # Let statsmodels run its own optimiser cascade: a single forced optimiser stalls on
+            # the boundary solutions that a null interaction produces.
+            res = MixedLM(ces_vals, exog, groups=groups, exog_vc=vc).fit(reml=True)
+        converged = bool(res.converged)
+        if converged:
+            est = float(np.asarray(res.fe_params)[0])
+            se = float(np.asarray(res.bse_fe)[0])
+            # With exog_vc the variance components live in ``vcomp`` (one per VCSpec name);
+            # ``cov_re`` is empty in this parameterisation, so read vcomp, in VCSpec name order.
+            vcomp = np.asarray(res.vcomp, dtype=float).ravel()
+            var_a = float(vcomp[0])
+            var_b = float(vcomp[1])
+    except Exception:
+        pass  # fall through to the conservative one-way fallback
+
+    if not converged or not np.isfinite(est) or not np.isfinite(se) or se <= 0:
+        # Crossed fit unavailable or unconverged. Take the WIDER of the two one-way between-level
+        # SEs computed on the same per-cell CES values: a fit we could not trust must not be able
+        # to produce an interval narrower than either single-factor analysis of the same quantity.
+        best_se = 0.0
+        best_est = float("nan")
+        for labels, levels in ((lab_a, levels_a), (lab_b, levels_b)):
+            means = np.array([ces_vals[labels == g].mean() for g in levels], dtype=float)
+            if means.size < 2:
+                continue
+            cand = float(means.std(ddof=1)) / np.sqrt(means.size)
+            if np.isfinite(cand) and cand > best_se:
+                best_se, best_est = cand, float(means.mean())
+        if not np.isfinite(best_est) or best_se <= 0:
+            return _nan
+        est, se, converged = best_est, best_se, False
+
+    df = max(min(n_a, n_b) - 1, 1)
+    tcrit = float(_t.ppf(1.0 - (1.0 - conf) / 2.0, df))
+    tstat = est / se
+    if alternative == "greater":
+        pvalue = float(_t.sf(tstat, df))
+    elif alternative == "less":
+        pvalue = float(_t.cdf(tstat, df))
+    else:
+        pvalue = float(2.0 * _t.sf(abs(tstat), df))
+    return CrossedCI(est, est - tcrit * se, est + tcrit * se, pvalue,
+                     n_a, n_b, n_cells, var_a, var_b, converged)
+
+
 def bh_fdr(pvalues: np.ndarray) -> np.ndarray:
     """Benjamini-Hochberg q-values; NaN p-values pass through as NaN."""
     p = np.asarray(pvalues, dtype=float)
