@@ -194,12 +194,14 @@ def test_crossed_rejects_mismatched_lengths():
         )
 
 
-def test_unconverged_fit_falls_back_to_the_wider_one_way_interval(monkeypatch):
-    """The safety property on the path where the fit cannot be trusted.
+def test_unconverged_fit_abstains_instead_of_reporting_a_p_value(monkeypatch):
+    """A fit that did not converge must not be able to declare significance.
 
-    A crossed fit that does not converge must not be able to *buy* significance. On that path the
-    estimator is required to report the wider of the two one-way between-level intervals computed
-    on the same per-cell CES values, so failing to fit can only ever cost precision.
+    The estimator reports a descriptive interval from the wider of the two one-way between-level
+    SEs, but withholds the p-value. Emitting one was measured to be anti-conservative: each one-way
+    analysis recognises a single factor while the estimand recognises both, so those intervals are
+    typically narrower than the crossed interval, and on the real benchmark the fallback p-values
+    were smaller than the converged fit's on every interaction where the two could be compared.
 
     No ordering is asserted for the converged path: a correctly specified crossed model is allowed
     to be more efficient than either single-factor analysis, and demanding otherwise would be
@@ -228,6 +230,8 @@ def test_unconverged_fit_falls_back_to_the_wider_one_way_interval(monkeypatch):
 
     assert got.converged is False
     assert np.isnan(got.var_a) and np.isnan(got.var_b)
+    assert np.isnan(got.pvalue)  # abstains rather than declaring anything
+    assert np.isfinite(got.low) and np.isfinite(got.high)  # the interval is still descriptive
 
     ces_vals, lab_a = calib._percell_ces(prop, fwd, rev, cid, an, 4)
     _, lab_b = calib._percell_ces(prop, fwd, rev, cid, reg, 4)
@@ -240,6 +244,34 @@ def test_unconverged_fit_falls_back_to_the_wider_one_way_interval(monkeypatch):
     assert got.high - got.low == pytest.approx(
         2 * 3.1824 * max(ses), rel=1e-3
     )  # t(0.975, df=3) = 3.1824
+
+
+def test_crossed_is_symmetric_in_its_two_factors():
+    """Naming the animal first or the region first must not change the answer.
+
+    The crossed model is symmetric in its two groupings, so the estimate, the interval and the
+    p-value have to match under a swap, with only the two variance components exchanging places.
+    This is the property that the fallback p-values broke on the real benchmark, which is why an
+    unconverged fit now abstains.
+    """
+    rng = np.random.default_rng(21)
+    cells = _crossed_cells(per_cell=8)
+    prop, fwd, rev, an, reg, cid = _rows(
+        cells, effect=0.35, animal_shift={"mouse2": 0.3}, region_shift={"region1": 0.2}, rng=rng
+    )
+    ab = crossed_ces_inference(prop, fwd, rev, an, reg, cid)
+    ba = crossed_ces_inference(prop, fwd, rev, reg, an, cid)
+
+    assert ab.converged == ba.converged
+    assert ab.ces == pytest.approx(ba.ces, abs=1e-9)
+    assert ab.low == pytest.approx(ba.low, abs=1e-9)
+    assert ab.high == pytest.approx(ba.high, abs=1e-9)
+    if ab.converged:
+        assert ab.pvalue == pytest.approx(ba.pvalue, abs=1e-9)
+        assert ab.var_a == pytest.approx(ba.var_b, abs=1e-9)  # the components swap
+        assert ab.var_b == pytest.approx(ba.var_a, abs=1e-9)
+    else:
+        assert np.isnan(ab.pvalue) and np.isnan(ba.pvalue)
 
 
 def test_converged_fit_reports_variance_components_and_a_finite_interval():
@@ -294,7 +326,14 @@ def test_sweep_emits_crossed_columns_when_a_second_factor_is_given():
                 "crossed_var_b", "crossed_converged"):
         assert col in df.columns
     assert (df["crossed_n_a"] == 4).all() and (df["crossed_n_b"] == 4).all()
-    assert df["crossed_qvalue"].notna().any()
+    # A q-value exists exactly where the fit converged: an unconverged fit abstains, so its
+    # p-value is NaN and bh_fdr passes that through rather than adjusting a number it should not
+    # have been given. The interval is still reported either way.
+    conv = df["crossed_converged"].astype(bool)
+    assert df.loc[~conv, "crossed_pvalue"].isna().all()
+    assert df.loc[~conv, "crossed_qvalue"].isna().all()
+    assert df.loc[conv, "crossed_qvalue"].notna().all()
+    assert df["crossed_ci_low"].notna().all() and df["crossed_ci_high"].notna().all()
 
 
 def test_sweep_omits_crossed_columns_without_a_second_factor():

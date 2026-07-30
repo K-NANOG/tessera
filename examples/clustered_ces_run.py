@@ -148,7 +148,7 @@ def main() -> None:
         x_sig = int(x_hits.sum())
         conv = int(scored["crossed_converged"].sum())
         _log(f"crossed-significant ({p_name} x {s_name}): {x_sig}; "
-             f"converged fits: {conv}/{len(scored)} (the rest report the wider one-way interval)")
+             f"converged fits: {conv}/{len(scored)} (the rest abstain: interval, no p-value)")
         _log("survivors under the crossed model: "
              + (", ".join(scored.loc[x_hits, "term"].tolist()) or "(none)"))
     _log(f"wrote {len(df)} rows -> {args.out}")

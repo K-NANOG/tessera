@@ -598,14 +598,20 @@ def crossed_ces_inference(
     levels per factor the Normal reference is anti-conservative, and the smaller factor is what
     limits the information about the intercept.
 
-    If the crossed fit does not converge, or its fixed-effect SE degenerates, the estimator falls
-    back to the *wider* of the two one-way between-level SEs computed on the same per-cell CES
-    values, rather than returning NaN: a fit that cannot be trusted must not be able to yield an
-    interval narrower than either single-factor analysis of the same quantity. ``converged`` records
-    which path produced the interval, and the variance components are reported only from a
-    converged fit. Note that no ordering is claimed against :func:`cluster_ces_inference`, which
-    computes one CES per cluster from pooled points: that is a different estimand, not a looser
-    version of this one.
+    If the crossed fit does not converge, the estimator **abstains**: it reports a descriptive
+    interval built from the wider of the two one-way between-level SEs, sets ``converged=False``,
+    and returns a NaN p-value so the interaction cannot be counted as significant on the strength
+    of a fit that failed. Abstaining rather than falling back is deliberate, since the one-way
+    intervals recognise a single factor each while the estimand recognises both, which makes them
+    typically *narrower* than the crossed interval and therefore anti-conservative here. The
+    variance components are likewise reported only from a converged fit.
+
+    On the aging-coronal benchmark this matters: with the p-values withheld, both orderings of the
+    two factors select the same interactions, whereas emitting the fallback p-values made the
+    result depend on which factor was named first.
+
+    Note that no ordering is claimed against :func:`cluster_ces_inference`, which computes one CES
+    per cluster from pooled points: that is a different estimand, not a looser version of this one.
     """
     prop = np.asarray(prop, dtype=float).ravel()
     fwd = np.asarray(fwd, dtype=float).ravel()
@@ -674,10 +680,23 @@ def crossed_ces_inference(
     except Exception:
         pass  # fall through to the conservative one-way fallback
 
+    df = max(min(n_a, n_b) - 1, 1)
+    tcrit = float(_t.ppf(1.0 - (1.0 - conf) / 2.0, df))
+
     if not converged or not np.isfinite(est) or not np.isfinite(se) or se <= 0:
-        # Crossed fit unavailable or unconverged. Take the WIDER of the two one-way between-level
-        # SEs computed on the same per-cell CES values: a fit we could not trust must not be able
-        # to produce an interval narrower than either single-factor analysis of the same quantity.
+        # The crossed fit is unavailable or unconverged, so this estimator ABSTAINS: it reports a
+        # descriptive interval and withholds the p-value, leaving significance undecided.
+        #
+        # The obvious fallback, the wider of the two one-way between-level intervals, was measured
+        # on the real benchmark and is anti-conservative for this estimand. Each one-way analysis
+        # recognises a single factor, while the crossed model recognises both, so the crossed
+        # interval is typically wider than either: on the two aging-coronal interactions where the
+        # region-ordered fit fell back and the animal-ordered fit converged, the fallback widths
+        # were 0.44 and 0.23 against 0.98 and 0.90 from the converged fit, and the fallback
+        # p-values were the smaller ones. Emitting them would let a failed fit manufacture
+        # significance the fitted model refuses, so the p-value is NaN, ``bh_fdr`` passes NaN
+        # through, and the interaction cannot enter a significant count on the strength of a fit
+        # that did not converge.
         best_se = 0.0
         best_est = float("nan")
         for labels, levels in ((lab_a, levels_a), (lab_b, levels_b)):
@@ -689,10 +708,9 @@ def crossed_ces_inference(
                 best_se, best_est = cand, float(means.mean())
         if not np.isfinite(best_est) or best_se <= 0:
             return _nan
-        est, se, converged = best_est, best_se, False
+        return CrossedCI(best_est, best_est - tcrit * best_se, best_est + tcrit * best_se,
+                         float("nan"), n_a, n_b, n_cells, float("nan"), float("nan"), False)
 
-    df = max(min(n_a, n_b) - 1, 1)
-    tcrit = float(_t.ppf(1.0 - (1.0 - conf) / 2.0, df))
     tstat = est / se
     if alternative == "greater":
         pvalue = float(_t.sf(tstat, df))
