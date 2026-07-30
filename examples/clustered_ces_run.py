@@ -26,6 +26,22 @@ def main() -> None:
     ap.add_argument("--num-props", type=int, default=10)
     ap.add_argument("--min-cells-per-cluster", type=int, default=30)
     ap.add_argument("--out", default="results/canonical/clustered_ces.csv")
+    ap.add_argument(
+        "--animals-from-h5ad", default=None,
+        help="h5ad whose obs carries mouse_id; defaults to --data. Recovering the animal turns the "
+             "run into a crossed animal-by-region analysis. Pass --no-animals to skip.",
+    )
+    ap.add_argument("--animal-key", default="mouse_id")
+    ap.add_argument("--no-animals", action="store_true", help="region-only, the original behaviour")
+    ap.add_argument(
+        "--primary", choices=("region", "animal"), default="region",
+        help="which factor gets the one-way cluster interval; the other becomes the crossed second "
+             "factor. Defaults to region so the output stays comparable with the published run.",
+    )
+    ap.add_argument(
+        "--limit-terms", type=int, default=None,
+        help="score only the first N interactions (timing probe, not a result)",
+    )
     args = ap.parse_args()
 
     import numpy as np
@@ -41,6 +57,7 @@ def main() -> None:
     from tessera.ces import run_benchmark_clustered
     from tessera.io import Benchmark
     from tessera.perturb import perturbation_grid
+    from tessera.replicate import crossing_table, labels_from_obs, obs_column_from_h5ad
 
     cfg = load_dataset_config()["aging_coronal"]
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -66,12 +83,47 @@ def main() -> None:
     _log(f"spatial clusters = regions ({len(regions)}): "
          + ", ".join(f"{r}={n}" for r, n in zip(regions, counts, strict=True)))
 
+    animals = None
+    if not args.no_animals:
+        # The built graphs carry the region but not the animal, since the dataset builder subsets by
+        # mouse_id to pick a sample and then keeps only the barcode. Join that barcode back to obs.
+        h5 = args.animals_from_h5ad or args.data
+        animals = labels_from_obs(
+            adapter.center_cell_ids, obs_column_from_h5ad(h5, args.animal_key)
+        )
+        # Cross-check the join independently: in this dataset the barcode suffix is the mouse id,
+        # so a row-order misalignment, which would corrupt every interval, is caught right here.
+        ids = adapter.center_cell_ids
+        suffixes = np.array([str(c).rsplit("-", 1)[-1] for c in ids], dtype=object)
+        if args.animal_key == "mouse_id" and not np.array_equal(
+            animals.astype(str), suffixes.astype(str)
+        ):
+            raise SystemExit(
+                "animal labels disagree with the barcode suffix: the obs join and the row order "
+                "are inconsistent, so every interval would be wrong. Refusing to score."
+            )
+        a_lv, b_lv, table = crossing_table(animals, adapter.center_regions)
+        _log(f"replicate design: {len(a_lv)} animals x {len(b_lv)} regions, "
+             + ("fully crossed" if (table > 0).all() else "NOT fully crossed"))
+        for lab, row in zip(a_lv, table, strict=True):
+            cells = ", ".join(f"{r}={n}" for r, n in zip(b_lv, row, strict=True))
+            _log(f"  animal {lab}: {cells}")
+
+    if args.primary == "animal" and animals is not None:
+        primary, second, p_name, s_name = animals, adapter.center_regions, "animal", "region"
+    else:
+        primary, second, p_name, s_name = adapter.center_regions, animals, "region", "animal"
+    _log(f"one-way cluster unit = {p_name}"
+         + (f"; crossed second factor = {s_name}" if second is not None else "; no second factor"))
+
     bench = Benchmark(args.bench)
-    _log(f"scoring {len(bench.terms)} interactions with cluster-robust inference ...")
+    term_list = bench.terms[: args.limit_terms] if args.limit_terms else bench.terms
+    _log(f"scoring {len(term_list)} interactions with cluster-robust inference ...")
     df = run_benchmark_clustered(
-        adapter, bench, adapter.center_regions,
-        levels=perturbation_grid(args.num_props), terms=bench.terms,
+        adapter, bench, primary,
+        levels=perturbation_grid(args.num_props), terms=term_list,
         min_cells_per_cluster=args.min_cells_per_cluster, calibrate_naive=True,
+        center_clusters_b=second,
     )
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     df.to_csv(args.out, index=False)
@@ -91,6 +143,14 @@ def main() -> None:
     agree = int((clus_hits == mixed_hits).sum())
     _log(f"mixed-significant (NEBULA-class): {mixed_sig}; "
          f"cluster<->mixed agreement: {agree}/{len(scored)} interactions")
+    if "crossed_qvalue" in scored:
+        x_hits = (scored["crossed_qvalue"] < 0.05) & (scored["crossed_ces"] > 0)
+        x_sig = int(x_hits.sum())
+        conv = int(scored["crossed_converged"].sum())
+        _log(f"crossed-significant ({p_name} x {s_name}): {x_sig}; "
+             f"converged fits: {conv}/{len(scored)} (the rest report the wider one-way interval)")
+        _log("survivors under the crossed model: "
+             + (", ".join(scored.loc[x_hits, "term"].tolist()) or "(none)"))
     _log(f"wrote {len(df)} rows -> {args.out}")
 
 

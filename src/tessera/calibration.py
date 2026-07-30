@@ -502,11 +502,22 @@ def mixed_ces_inference(
     except Exception:
         pass  # fall through to the pseudobulk fallback below
 
+    # A standard error is only usable if it is on the scale of the data. CES is a difference of two
+    # correlations, so it is bounded on [-2, 2], and the standard error of its mean cannot exceed
+    # the spread of the per-cell values themselves. A fit that says otherwise has diverged even when
+    # the optimiser claims convergence and the number is finite and positive, which is how a
+    # boundary solution once returned an interval of plus-or-minus 1.4e7 with ``converged=True``.
+    scale = float(ces_vals.std(ddof=1)) if n_cells > 1 else 0.0
+    if np.isfinite(se) and se > 0 and np.isfinite(scale) and se > scale:
+        est = se = float("nan")
+        converged = False
+
     if not np.isfinite(est) or not np.isfinite(se) or se <= 0:
-        # The mixed fit failed or its fixed-effect SE degenerated (random-effect variance at the
-        # boundary, clusters agree almost exactly). Fall back to the between-cluster (pseudobulk)
-        # SE so the interval stays honest rather than NaN: aggregate per-cell CES to cluster means
-        # and take their spread. The conservative reduction of the mixed model when re_var -> 0.
+        # The mixed fit failed, diverged, or its fixed-effect SE degenerated (random-effect variance
+        # at the boundary, clusters agree almost exactly). Fall back to the between-cluster
+        # (pseudobulk) SE so the interval stays honest rather than NaN: aggregate per-cell CES to
+        # cluster means and take their spread. The conservative reduction of the mixed model when
+        # re_var -> 0.
         means = np.array([ces_vals[clu == g].mean() for g in _stable_unique(clu)], dtype=float)
         if means.size < 2:
             return _nan

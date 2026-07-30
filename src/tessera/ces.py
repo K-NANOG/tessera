@@ -20,9 +20,11 @@ import numpy as np
 
 from tessera.calibration import (
     ClusterCI,
+    CrossedCI,
     DifferenceCI,
     MixedCI,
     cluster_ces_inference,
+    crossed_ces_inference,
     mixed_ces_inference,
     permutation_pvalue_ces,
     spearman,
@@ -68,6 +70,8 @@ class CESResult:
     cluster_qvalue: float | None = None  # BH-FDR over the cluster-robust p-values
     mixed_ci: MixedCI | None = None      # mixed-effects (NEBULA-class) inference, convergent check
     mixed_qvalue: float | None = None    # BH-FDR over the mixed-effects p-values
+    crossed_ci: CrossedCI | None = None  # two crossed factors (animal x region), neither nested
+    crossed_qvalue: float | None = None  # BH-FDR over the crossed p-values
     # gated, flattened analysis arrays (retained so calibration can reuse them)
     prop: np.ndarray | None = field(default=None, repr=False)
     fwd: np.ndarray | None = field(default=None, repr=False)
@@ -159,6 +163,7 @@ def ces_from_arrays_clustered(
     conf: float = 0.95,
     min_cells_per_cluster: int = 10,
     alternative: str = "greater",
+    cluster_b: np.ndarray | None = None,
 ) -> CESResult:
     """Score one interaction and attach **spatially-valid** (cluster-robust) inference.
 
@@ -172,6 +177,13 @@ def ces_from_arrays_clustered(
     When a per-row ``cell`` label is supplied, a :class:`~tessera.calibration.MixedCI` (the
     NEBULA-class mixed-effects estimator: per-cell CES with a cluster random intercept) is attached
     as ``mixed_ci``, an independent, convergent cross-check on the same pseudoreplication fix.
+
+    ``cluster_b`` supplies a *second* grouping that crosses the first (the animal beside the region,
+    recovered by :func:`tessera.labels_from_obs`), and attaches a
+    :class:`~tessera.calibration.CrossedCI` as ``crossed_ci``. Reach for it when
+    :func:`tessera.crossing_table` shows the design is crossed, since clustering on either factor
+    alone then leaves the other's variance in the residual. The crossed estimator models the
+    per-cell CES, so it requires ``cell``.
     """
     res = ces_from_arrays(prop, fwd, rev, term=term)
     res.cluster_ci = cluster_ces_inference(
@@ -181,6 +193,15 @@ def ces_from_arrays_clustered(
     if cell is not None:
         res.mixed_ci = mixed_ces_inference(
             prop, fwd, rev, cluster, cell, conf=conf, alternative=alternative,
+        )
+    if cluster_b is not None:
+        if cell is None:
+            raise ValueError(
+                "cluster_b needs a per-row `cell` label: the crossed estimator models the per-cell "
+                "CES, so without it the second factor would be silently ignored"
+            )
+        res.crossed_ci = crossed_ces_inference(
+            prop, fwd, rev, cluster, cluster_b, cell, conf=conf, alternative=alternative,
         )
     return res
 
@@ -361,6 +382,7 @@ def run_term_clustered(
     n_perm: int = 499,
     conf: float = 0.95,
     seed: int = 0,
+    center_clusters_b: np.ndarray | None = None,
 ) -> CESResult:
     """Score one interaction with **spatially-valid** (cluster-robust) inference attached.
 
@@ -369,6 +391,10 @@ def run_term_clustered(
     order) is broadcast across levels and the result carries a :class:`ClusterCI` treating the
     cluster as the independent unit. The pooled ``ces`` and (with ``calibrate_naive``) the naive
     cell-as-unit interval are kept alongside, so the inflation is visible.
+
+    ``center_clusters_b`` supplies a second per-cell grouping that crosses the first, and attaches a
+    :class:`CrossedCI` besides. Both label vectors are gated by the same validity mask, so the row
+    order of the two factors cannot drift apart.
     """
     levels = np.asarray(levels, dtype=float).ravel()
     fwd = np.asarray(model.predict_normalized_response(production, response, levels), dtype=float)
@@ -380,19 +406,27 @@ def run_term_clustered(
     cl = np.asarray(center_clusters, dtype=object).ravel()
     if cl.size != fwd.shape[0]:
         raise ValueError(f"center_clusters length {cl.size} != n_cells {fwd.shape[0]}")
+    cl_b = None
+    if center_clusters_b is not None:
+        cl_b = np.asarray(center_clusters_b, dtype=object).ravel()
+        if cl_b.size != fwd.shape[0]:
+            raise ValueError(f"center_clusters_b length {cl_b.size} != n_cells {fwd.shape[0]}")
 
     valid = np.all(np.isfinite(fwd), axis=1) & np.all(np.isfinite(rev), axis=1)
     fwd, rev, cl = fwd[valid], rev[valid], cl[valid]
+    if cl_b is not None:
+        cl_b = cl_b[valid]
     if fwd.shape[0] == 0:
         return CESResult(0.0, 0.0, 0.0, 0.0, 0, 0, term=term,
                          prop=np.empty(0), fwd=np.empty(0), rev=np.empty(0))
     prop = np.broadcast_to(levels, fwd.shape).reshape(-1)
     fwd_f, rev_f = fwd.reshape(-1), rev.reshape(-1)
     cl_rows = np.repeat(cl, levels.size)
+    cl_b_rows = np.repeat(cl_b, levels.size) if cl_b is not None else None
     cell_rows = np.repeat(np.arange(fwd.shape[0]), levels.size)  # cell id per (cell x level) row
     res = ces_from_arrays_clustered(
         prop, fwd_f, rev_f, cl_rows, cell=cell_rows, term=term, conf=conf,
-        min_cells_per_cluster=min_cells_per_cluster,
+        min_cells_per_cluster=min_cells_per_cluster, cluster_b=cl_b_rows,
     )
     if calibrate_naive:
         res.calibrate(conf=conf, n_perm=n_perm, seed=seed)
@@ -411,12 +445,18 @@ def run_benchmark_clustered(
     n_perm: int = 499,
     conf: float = 0.95,
     seed: int = 0,
+    center_clusters_b: np.ndarray | None = None,
 ):
     """Spatially-valid benchmark: one row per interaction with the cluster-robust CI/p attached.
 
     BH-FDR is computed across the **cluster-robust** p-values (the honest family), and separately
     across the naive p-values when ``calibrate_naive``. The output frame carries both so the
     inflation (naive-significant vs cluster-significant) is reportable side by side.
+
+    Supplying ``center_clusters_b`` adds a second per-cell grouping that crosses the first (the
+    animal beside the region), so every row also carries the crossed estimate with its own BH-FDR
+    family across the same pre-specified interactions. Each family is adjusted on its own, since a
+    q-value only means anything relative to the set of tests it was computed over.
     """
     from tessera.aggregate import benchmark_dataframe  # local import avoids a cycle
     from tessera.calibration import bh_fdr
@@ -432,6 +472,7 @@ def run_benchmark_clustered(
             model, production, response, levels, center_clusters,
             term=t, min_cells_per_cluster=min_cells_per_cluster,
             calibrate_naive=calibrate_naive, n_perm=n_perm, conf=conf, seed=seed,
+            center_clusters_b=center_clusters_b,
         ))
 
     if results:
@@ -446,6 +487,12 @@ def run_benchmark_clustered(
             mx_q = bh_fdr(mx_p)
             for r, q in zip(results, mx_q, strict=True):
                 r.mixed_qvalue = float(q) if np.isfinite(q) else None
+        cx_p = np.array([r.crossed_ci.pvalue if r.crossed_ci is not None else np.nan
+                         for r in results])
+        if np.isfinite(cx_p).any():
+            cx_q = bh_fdr(cx_p)
+            for r, q in zip(results, cx_q, strict=True):
+                r.crossed_qvalue = float(q) if np.isfinite(q) else None
         if calibrate_naive:
             n_q = bh_fdr(np.array([r.pvalue if r.pvalue is not None else np.nan for r in results]))
             for r, q in zip(results, n_q, strict=True):

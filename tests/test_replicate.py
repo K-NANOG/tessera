@@ -9,6 +9,7 @@ from tessera import (
     crossed_ces_inference,
     crossing_table,
     labels_from_obs,
+    mixed_ces_inference,
 )
 
 LEVELS = np.array([1.0, 2.0, 4.0, 7.0, 10.0])
@@ -256,3 +257,134 @@ def test_converged_fit_reports_variance_components_and_a_finite_interval():
         assert np.isfinite(got.var_a) and np.isfinite(got.var_b)
         assert got.high > got.low
         assert got.n_cells == len(cells)
+
+
+# --- reachable from the benchmark sweep -----------------------------------------------------
+
+
+def _two_factor_bench(n_cells):
+    """An oracle plus a two-term bench, with crossed animal and region labels over its cells."""
+    from tessera.oracles import CausalOracle
+
+    sender, response = ["G1", "G2"], ["R1", "R2"]
+    oracle = CausalOracle(sender=sender, effect=0.6, noise=0.02, n_cells=n_cells, seed=1)
+
+    class _Bench:
+        terms = ["t1", "t2"]
+
+        def pairs(self, _t):
+            return sender, response
+
+    animals = np.array([f"m{i % 4}" for i in range(n_cells)], dtype=object)
+    regions = np.array([f"r{(i // 4) % 4}" for i in range(n_cells)], dtype=object)
+    return oracle, _Bench(), animals, regions
+
+
+def test_sweep_emits_crossed_columns_when_a_second_factor_is_given():
+    from tessera.ces import run_benchmark_clustered
+    from tessera.perturb import perturbation_grid
+
+    oracle, bench, animals, regions = _two_factor_bench(160)
+    df = run_benchmark_clustered(
+        oracle, bench, regions, levels=perturbation_grid(10),
+        min_cells_per_cluster=20, calibrate_naive=False, center_clusters_b=animals,
+    )
+    for col in ("crossed_ces", "crossed_ci_low", "crossed_ci_high", "crossed_pvalue",
+                "crossed_qvalue", "crossed_n_a", "crossed_n_b", "crossed_var_a",
+                "crossed_var_b", "crossed_converged"):
+        assert col in df.columns
+    assert (df["crossed_n_a"] == 4).all() and (df["crossed_n_b"] == 4).all()
+    assert df["crossed_qvalue"].notna().any()
+
+
+def test_sweep_omits_crossed_columns_without_a_second_factor():
+    from tessera.ces import run_benchmark_clustered
+    from tessera.perturb import perturbation_grid
+
+    oracle, bench, _, regions = _two_factor_bench(160)
+    df = run_benchmark_clustered(
+        oracle, bench, regions, levels=perturbation_grid(10),
+        min_cells_per_cluster=20, calibrate_naive=False,
+    )
+    assert "cluster_ces" in df.columns  # the one-way analysis is unaffected
+    assert not [c for c in df.columns if c.startswith("crossed_")]
+
+
+def test_sweep_adjusts_crossed_qvalues_across_terms():
+    """The crossed p-values form their own BH family, adjusted over the same interactions."""
+    from tessera.calibration import bh_fdr
+    from tessera.ces import run_benchmark_clustered
+    from tessera.perturb import perturbation_grid
+
+    oracle, bench, animals, regions = _two_factor_bench(160)
+    df = run_benchmark_clustered(
+        oracle, bench, regions, levels=perturbation_grid(10),
+        min_cells_per_cluster=20, calibrate_naive=False, center_clusters_b=animals,
+    )
+    expected = bh_fdr(df["crossed_pvalue"].to_numpy())
+    np.testing.assert_allclose(df["crossed_qvalue"].to_numpy(), expected, rtol=1e-12)
+    # and it is a *separate* family from the one-way q-values
+    assert not np.allclose(df["crossed_qvalue"], df["cluster_qvalue"])
+
+
+def test_second_factor_without_a_cell_label_raises():
+    """The crossed estimator models the per-cell CES, so a missing cell label is a caller error."""
+    from tessera.ces import ces_from_arrays_clustered
+
+    n = 40
+    prop = np.tile(LEVELS, n // LEVELS.size)
+    with pytest.raises(ValueError, match="needs a per-row `cell` label"):
+        ces_from_arrays_clustered(
+            prop, np.ones(n), np.ones(n),
+            np.array(["r0"] * n, dtype=object),
+            cell=None,
+            cluster_b=np.array(["m0"] * n, dtype=object),
+        )
+
+
+def test_sweep_gates_both_factors_with_the_same_validity_mask():
+    """Row-order drift between the two factors is the failure that would corrupt every interval."""
+    from tessera.ces import run_term_clustered
+    from tessera.perturb import perturbation_grid
+
+    oracle, bench, animals, regions = _two_factor_bench(160)
+    production, response = bench.pairs("t1")
+    res = run_term_clustered(
+        oracle, production, response, perturbation_grid(10), regions,
+        term="t1", min_cells_per_cluster=20, calibrate_naive=False,
+        center_clusters_b=animals,
+    )
+    assert res.crossed_ci is not None
+    assert res.crossed_ci.n_a == 4 and res.crossed_ci.n_b == 4
+    assert res.crossed_ci.n_cells == res.n_cells
+
+
+def test_run_term_clustered_rejects_a_misaligned_second_factor():
+    from tessera.ces import run_term_clustered
+    from tessera.perturb import perturbation_grid
+
+    oracle, bench, _, regions = _two_factor_bench(160)
+    production, response = bench.pairs("t1")
+    with pytest.raises(ValueError, match="center_clusters_b length"):
+        run_term_clustered(
+            oracle, production, response, perturbation_grid(10), regions,
+            term="t1", center_clusters_b=np.array(["m0"] * 7, dtype=object),
+        )
+
+
+def test_degenerate_mixed_fit_is_caught_rather_than_reported_as_converged():
+    """Regression: a boundary fit once returned plus-or-minus 1.4e7 with converged=True.
+
+    CES is bounded on [-2, 2], so a standard error larger than the spread of the per-cell values
+    is a diverged fit however the optimiser reports itself, and the conservative between-cluster
+    interval must be used instead.
+    """
+    rng = np.random.default_rng(7)
+    cells = _crossed_cells()
+    prop, fwd, rev, an, reg, cid = _rows(
+        cells, effect=0.0, animal_shift={"mouse0": 3.0}, region_shift={}, rng=rng
+    )
+    got = mixed_ces_inference(prop, fwd, rev, reg, cid)
+    assert got.converged is False
+    assert np.isfinite(got.low) and np.isfinite(got.high)
+    assert got.high - got.low < 4.0  # the whole range CES can occupy

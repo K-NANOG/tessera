@@ -165,6 +165,24 @@ def benchmark_dataframe(results: list[CESResult]) -> pd.DataFrame:
                     "mixed_converged": mc.converged,
                 }
             )
+        if r.crossed_ci is not None:
+            xc = r.crossed_ci
+            rows[-1].update(
+                {
+                    "crossed_ces": xc.ces,
+                    "crossed_ci_low": xc.low,
+                    "crossed_ci_high": xc.high,
+                    "crossed_pvalue": xc.pvalue,
+                    "crossed_qvalue": r.crossed_qvalue if r.crossed_qvalue is not None else np.nan,
+                    "crossed_n_a": xc.n_a,
+                    "crossed_n_b": xc.n_b,
+                    "crossed_var_a": xc.var_a,
+                    "crossed_var_b": xc.var_b,
+                    # False also marks the conservative fallback, where the variance components are
+                    # NaN and the interval is the wider of the two one-way analyses.
+                    "crossed_converged": xc.converged,
+                }
+            )
     df = pd.DataFrame(rows)
     if not df.empty:
         df = df.sort_values("ces", ascending=False).reset_index(drop=True)
